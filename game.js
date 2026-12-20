@@ -1,0 +1,327 @@
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  let W = 1, H = 1;
+  const now = () => performance.now();
+
+  function resize() {
+    const d = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * d; cv.height = H * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (window.__onResize) window.__onResize(W, H);
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 300));
+
+  // ================= 소리 =================
+  let MUTE = false, AC = null, noiseBuf = null;
+  const bgm = new Audio(); bgm.preload = 'auto'; bgm.setAttribute('playsinline', '');
+  function unlock() {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      loadSounds();
+    } catch (e) {}
+    // iOS: 첫 터치 때 한 번 재생해 두면 이후 음악 재생이 허용됨
+    try {
+      bgm.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      const p = bgm.play(); if (p) p.catch(() => {});
+    } catch (e) {}
+  }
+  function noiseSrc() {
+    if (!noiseBuf) {
+      const len = Math.floor(AC.sampleRate * 2.5);
+      noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const s = AC.createBufferSource(); s.buffer = noiseBuf; return s;
+  }
+  function env(node, t, peak, a, dcy) {
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dcy);
+    node.connect(g); g.connect(AC.destination);
+    return g;
+  }
+  function beep(f, d, type, v, when) {
+    if (MUTE || !AC) return;
+    try {
+      const t = AC.currentTime + (when || 0), o = AC.createOscillator();
+      o.type = type || 'sine'; o.frequency.value = f;
+      env(o, t, v || 0.15, 0.01, d); o.start(t); o.stop(t + d + 0.05);
+    } catch (e) {}
+  }
+  function fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, i > 3 ? 0.4 : 0.18, 'triangle', 0.18, i * 0.13)); }
+  // ---- 효과음 파일 (sounds/*.mp3) ----
+  const BUF = {};
+  function loadSounds() {
+    if (!AC || loadSounds.done) return; loadSounds.done = true;
+    ['hit', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small'].forEach(n => {
+      fetch('sounds/' + n + '.mp3').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
+        try { const pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); }
+      })).then(b => { BUF[n] = b; }).catch(() => {});
+    });
+  }
+  function sfx(name, vol, rate) {
+    if (MUTE || !AC || !BUF[name]) return false;
+    try {
+      const s = AC.createBufferSource(), g = AC.createGain();
+      s.buffer = BUF[name]; s.playbackRate.value = rate || 1; g.gain.value = vol == null ? 1 : vol;
+      s.connect(g); g.connect(AC.destination); s.start();
+      return true;
+    } catch (e) { return false; }
+  }
+  // 나무 배트 "딱!"
+  function batCrack(power) {
+    if (power >= 1 ? sfx('hr', 1) : power < 0.5 ? sfx('foul', 0.9, 1.05) : sfx('hit', 0.8 + power * 0.2, 0.96 + Math.random() * 0.08)) return;
+    if (MUTE || !AC) return;
+    try {
+      const t = AC.currentTime;
+      const s = noiseSrc(), bp = AC.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1900 + power * 1100; bp.Q.value = 0.8;
+      s.connect(bp); env(bp, t, 1.0 * power, 0.003, 0.09);
+      s.start(t, Math.random()); s.stop(t + 0.15);
+      const hp = noiseSrc(), hf = AC.createBiquadFilter();
+      hf.type = 'highpass'; hf.frequency.value = 4500;
+      hp.connect(hf); env(hf, t, 0.5 * power, 0.001, 0.03);
+      hp.start(t, Math.random()); hp.stop(t + 0.05);
+      const o = AC.createOscillator(); o.type = 'triangle';
+      o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.14);
+      env(o, t, 0.35 * power, 0.002, 0.14); o.start(t); o.stop(t + 0.2);
+    } catch (e) {}
+  }
+  // 포수 미트 "퍽"
+  function mitt() {
+    if (sfx('mitt', 0.9)) return;
+    if (MUTE || !AC) return;
+    try {
+      const t = AC.currentTime, s = noiseSrc(), lp = AC.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 900;
+      s.connect(lp); env(lp, t, 0.9, 0.002, 0.08); s.start(t, Math.random()); s.stop(t + 0.12);
+      const o = AC.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.1);
+      env(o, t, 0.5, 0.002, 0.1); o.start(t); o.stop(t + 0.15);
+    } catch (e) {}
+  }
+  function swoosh() {
+    if (sfx('swing', 0.9)) return;
+    if (MUTE || !AC) return;
+    try {
+      const t = AC.currentTime, s = noiseSrc(), bp = AC.createBiquadFilter();
+      bp.type = 'bandpass'; bp.Q.value = 1.3;
+      bp.frequency.setValueAtTime(600, t); bp.frequency.exponentialRampToValueAtTime(2800, t + 0.2);
+      s.connect(bp); env(bp, t, 0.45, 0.04, 0.2); s.start(t, Math.random()); s.stop(t + 0.3);
+    } catch (e) {}
+  }
+  function crowd(dur, vol) {
+    if (sfx(dur >= 2 ? 'cheer' : 'cheer_small', Math.min(1, (vol || 0.25) * 3.2))) return;
+    if (MUTE || !AC) return;
+    try {
+      const t = AC.currentTime, s = noiseSrc(), bp = AC.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1000; bp.Q.value = 0.5;
+      s.connect(bp); env(bp, t, vol || 0.25, 0.3, dur); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.4);
+    } catch (e) {}
+  }
+  // 해설: 음성(TTS) + 화면 자막
+  let voice = null; const utts = [];
+  function pickVoice() {
+    try {
+      const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
+      voice = vs.find(v => /yuna|유나|google|heami|sunhi/i.test(v.name)) || vs[0] || null;
+    } catch (e) {}
+  }
+  try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+  function caption(text) {
+    const el = document.getElementById('cmt');
+    if (!el) return;
+    el.textContent = '🎙️ ' + text; el.classList.add('on');
+    clearTimeout(caption.t); caption.t = setTimeout(() => el.classList.remove('on'), 3200);
+  }
+  function say(text, urgent) {
+    caption(text);
+    if (MUTE) return;
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const go = () => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR'; u.rate = 1.12; u.pitch = 1.05; u.volume = 1;
+        if (!voice) pickVoice();
+        if (voice) u.voice = voice;
+        utts.push(u); if (utts.length > 8) utts.shift();
+        speechSynthesis.speak(u);
+      };
+      if (urgent && (speechSynthesis.speaking || speechSynthesis.pending)) { speechSynthesis.cancel(); setTimeout(go, 60); }
+      else go();
+    } catch (e) {}
+  }
+  const pickOne = a => a[(Math.random() * a.length) | 0];
+  // 직접 녹음한 목소리 (설정에서 넣은 파일). 있으면 그걸, 없으면 자동 해설
+  const voiceEl = new Audio(); voiceEl.setAttribute('playsinline', '');
+  function playVoice(url) {
+    if (!url || MUTE) return false;
+    try { speechSynthesis.cancel(); } catch (e) {}
+    try { voiceEl.src = url; voiceEl.currentTime = 0; voiceEl.volume = 1; const p = voiceEl.play(); if (p) p.catch(() => {}); return true; } catch (e) { return false; }
+  }
+  const builtin = {};
+  ['v_strike', 'v_k'].forEach(k => {
+    fetch('sounds/' + k + '.mp3').then(r => { if (r.ok) builtin[k] = 'sounds/' + k + '.mp3'; }).catch(() => {});
+  });
+  function sayOr(key, text, urgent) {
+    SET.audioURL(key).then(u => u || builtin[key] || null).then(u => { if (u && !MUTE) { caption(text); playVoice(u); } else say(text, urgent); }).catch(() => say(text, urgent));
+  }
+
+  // 음악 (설정 화면에서 넣은 파일)
+  let fadeT = null;
+  function playMusic(url, vol) {
+    stopMusic();
+    if (!url || MUTE) return;
+    try {
+      bgm.src = url; bgm.currentTime = 0; bgm.volume = vol == null ? 0.8 : vol;
+      const p = bgm.play(); if (p) p.catch(() => {});
+    } catch (e) {}
+  }
+  function duckMusic(v) { try { if (!bgm.paused) bgm.volume = v; } catch (e) {} }
+  function stopMusic() {
+    clearInterval(fadeT);
+    try { bgm.pause(); } catch (e) {}
+  }
+  function fadeMusic(ms) {
+    clearInterval(fadeT);
+    const step = 50, dv = (bgm.volume || 0) / (ms / step);
+    fadeT = setInterval(() => {
+      try { bgm.volume = Math.max(0, bgm.volume - dv); if (bgm.volume <= 0.01) stopMusic(); } catch (e) { stopMusic(); }
+    }, step);
+  }
+  $('muteBtn').onclick = () => {
+    MUTE = !MUTE;
+    $('muteBtn').textContent = MUTE ? '🔇' : '🔊';
+    if (MUTE) { try { speechSynthesis.cancel(); } catch (e) {} stopMusic(); }
+  };
+
+  // ================= 팀 / 상태 =================
+  const KT_T = { name: 'KT 위즈', short: 'KT', logo: 'kt', c1: '#1a1a1a', c2: '#ed1c24', jersey: '#ffffff', helmet: '#1a1a1a' };
+  let OPP = null, KT_LINE = [], KT_P = null, OPP_LINE = [], OPP_P = null, selTeam = null;
+  let G = null;
+  // 장면 상태
+  const S = {
+    view: 'bat', pitcherPose: 'set', pitcherT0: 0, batterPose: 'stance', swingT0: 0,
+    ball: null, fielders: [], runners: [], batterRunner: null, aim: null, hover: null,
+    shake: 0, flash: 0
+  };
+  const POS = { C: [0, -1.1], '1B': [16.5, 25], '2B': [8, 35], SS: [-8, 35], '3B': [-16.5, 25], LF: [-30, 68], CF: [0, 80], RF: [30, 68] };
+
+  function makeKT() {
+    const roster = SET.roster();
+    KT_LINE = roster.slice(0, 9).map((p, i) => ({ ...KT_T, ...p, order: i + 1, key: 'kt' + i }));
+    KT_P = { ...KT_T, ...roster[9], key: 'kt9' };
+  }
+  function newGame(t) {
+    makeKT();
+    OPP = { ...t, short: t.name.split(' ')[0], jersey: t.c1, helmet: t.c1, c1: t.c1 === '#ffffff' ? '#074ca1' : t.c1, c2: t.c2 };
+    OPP_LINE = Array.from({ length: 9 }, (_, i) => ({
+      ...OPP, name: `${OPP.short} ${i + 1}번`, no: [7, 4, 10, 25, 33, 9, 2, 15, 6][i], order: i + 1, key: 'op' + i
+    }));
+    OPP_P = { ...OPP, name: `${OPP.short} 투수`, no: 21, key: 'opP' };
+    G = {
+      inning: 1, top: true, outs: 0, balls: 0, strikes: 0, bases: [null, null, null],
+      score: { kt: 0, opp: 0 }, bat: { kt: 0, opp: 0 }, phase: 'idle', timers: [], over: false,
+      stats: {}, pc: { kt: 0, opp: 0 }, pitch: null
+    };
+    S.ball = null; S.runners = []; S.batterRunner = null; S.aim = null;
+    $('oppTc').textContent = OPP.short.slice(0, 2);
+    $('oppTc').style.background = t.c1; $('oppTc').style.borderColor = t.c2;
+    buildPad();
+  }
+  function later(ms, fn) { G.timers.push(setTimeout(() => { if (G && !G.over) fn(); }, ms)); }
+  function clearTimers() { if (G) { G.timers.forEach(clearTimeout); G.timers = []; } }
+  const ktBats = () => G.top;
+  const batSide = () => (G.top ? 'kt' : 'opp');
+  // 투수 교체 / 대타
+  function setKTPitcher(p) { KT_P = { ...KT_T, ...p, key: 'ktp' + p.no + p.name }; }
+  function setLineup(i, p) { KT_LINE[i] = { ...KT_T, ...p, order: i + 1, key: 'bn' + p.no + p.name }; }
+  const isSuper = b => !!b && b.c2 === KT_T.c2 && SUPER_HITTERS.some(n => String(b.name).includes(n));
+  const curBat = () => (G.top ? KT_LINE : OPP_LINE)[G.bat[batSide()] % 9];
+  const curPit = () => (G.top ? OPP_P : KT_P);
+  const defTeam = () => (G.top ? OPP : KT_T);
+
+  // ================= HUD =================
+  function dots(el, n, max) {
+    let h = ''; for (let i = 0; i < max; i++) h += `<i class="${i < n ? 'on' : ''}"></i>`;
+    $(el).innerHTML = h;
+  }
+  function hud() {
+    $('sKT').textContent = G.score.kt; $('sOpp').textContent = G.score.opp;
+    $('innNo').textContent = G.inning; $('innArrow').textContent = G.top ? '▲' : '▼';
+    dots('dB', G.balls, 3); dots('dS', G.strikes, 2); dots('dO', G.outs, 2);
+    ['b1', 'b2', 'b3'].forEach((id, i) => $(id).classList.toggle('on', !!G.bases[i]));
+    const b = curBat(), p = curPit(), st = G.stats[b.key] || { ab: 0, h: 0 };
+    $('bNo').textContent = b.no; $('bName').textContent = b.name;
+    $('bInfo').textContent = `${b.order}번 타자 · 오늘 ${st.ab}타수 ${st.h}안타`;
+    $('bNo').style.background = G.top ? '#ed1c24' : OPP.c1;
+    $('pName').textContent = p.name;
+    $('pInfo').textContent = `투구수 ${G.pc[G.top ? 'opp' : 'kt']}`;
+    $('swingBtn').style.display = G.top ? '' : 'none';
+    updateRunBtns();
+    updateSideBtns();
+    $('pitchUI').classList.toggle('on', !G.top);
+  }
+  // 대타·슈퍼 차지 / 투수 교체·슈퍼볼 버튼
+  function updateSideBtns() {
+    if (!G) return;
+    const b = curBat(), fresh = G.balls + G.strikes === 0 && !(S.ball && S.ball.mode === 'pitch');
+    $('pinchBtn').style.display = G.top && fresh && G.phase !== 'field' && G.phase !== 'end' ? '' : 'none';
+    $('chargeBtn').style.display = G.top && isSuper(b) && !G.chargeUsed ? '' : 'none';
+    $('chargeBtn').classList.toggle('on', !!G.charge);
+    $('changeBtn').style.display = !G.top && (G.phase === 'aim' || G.phase === 'intro') ? '' : 'none';
+    $('superBtn').style.display = !G.top && !G.superUsed ? '' : 'none';
+    $('superBtn').classList.toggle('on', !!G.superArmed);
+  }
+  // 번트·도루 버튼 (우리 공격 때만, 도루는 뛸 주자가 있을 때만)
+  function updateRunBtns() {
+    if (!G) return;
+    const canSteal = G.top && window.__K.stealBase && window.__K.stealBase() !== null;
+    $('buntBtn').style.display = G.top ? '' : 'none';
+    $('stealBtn').style.display = canSteal ? '' : 'none';
+    $('buntBtn').classList.toggle('on', !!G.buntArmed);
+    $('stealBtn').classList.toggle('on', !!(G.stealArmed && canSteal));
+    if (!canSteal) G.stealArmed = false;
+  }
+  // 난이도 (이 기기에 기억)
+  let DIFF = 'normal';
+  try { DIFF = localStorage.getItem('kidball.diff') || 'normal'; } catch (e) {}
+  function diff() { return DIFF; }
+  function setDiff(d) { DIFF = d; try { localStorage.setItem('kidball.diff', d); } catch (e) {} }
+  function pop(text, cls) {
+    const el = $('pop');
+    el.className = ''; void el.offsetWidth;
+    el.textContent = text; el.className = 'on ' + (cls || '');
+  }
+  function banner(top, main, sub, ms) {
+    $('banTop').textContent = top || ''; $('banMain').textContent = main || ''; $('banSub').textContent = sub || '';
+    $('banner').classList.add('on');
+    clearTimeout(banner.t); banner.t = setTimeout(() => $('banner').classList.remove('on'), ms || 1800);
+  }
+  const hint = t => { $('hint').textContent = t || ''; };
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+  // 공유: 다른 부분에서 쓸 함수
+  window.__K = { $, cv, ctx, S, POS, now, get G() { return G; }, get W() { return W; }, get H() { return H; },
+    beep, fanfare, batCrack, mitt, swoosh, crowd, say, pickOne, playMusic, duckMusic, stopMusic, fadeMusic, unlock,
+    hud, pop, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
+    get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
+
+  function buildPad() {
+    const pad = $('pad'); pad.innerHTML = '';
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+      const b = document.createElement('button'); b.textContent = '●';
+      b.onclick = () => window.__K.pickAim({ inZone: true, x: (i - 1) * 0.75, y: (j - 1) * 0.75, cell: j * 3 + i });
+      pad.appendChild(b);
+    }
+    const o = document.createElement('button'); o.className = 'out'; o.textContent = '바깥으로 빼기';
+    o.onclick = () => window.__K.pickAim({ inZone: false, x: Math.random() < 0.5 ? -1.6 : 1.6, y: Math.random() - 0.5, cell: 9 });
+    pad.appendChild(o);
+  }
+})();
