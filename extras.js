@@ -23,7 +23,7 @@
   function close() { $('picker').classList.remove('on'); }
   $('pickClose').onclick = () => { close(); if (onCancel) onCancel(); };
 
-  function pause() { K.clearTimers(); K.stopMusic(); try { speechSynthesis.cancel(); } catch (e) {} K.G.phase = 'menu'; K.S.ball = null; }
+  function pause() { K.clearTimers(); K.stopMusic(); K.hush(); K.G.phase = 'menu'; K.S.ball = null; }
 
   // ---------- 대타 ----------
   $('pinchBtn').addEventListener('click', () => {
@@ -37,8 +37,8 @@
       G.usedBench.add(K.KT_LINE[slot].name); G.usedBench.add(p.name);
       K.setLineup(slot, p);
       K.banner('대타!', p.name, `No.${p.no} · ${p.pos}`, 1800);
-      K.say(`대타! ${p.name}!`, true);
-      K.later(1600, K.startPA);
+      K.call(true, 'pinch', K.voxName(p.name));
+      K.later(2300, K.startPA);
     }, () => K.startPA());
   });
 
@@ -51,8 +51,8 @@
     openPicker('KT 투수 교체', KT_PITCHERS.filter(p => p.name !== cur.name), p => {
       K.setKTPitcher(p); G.pc.kt = 0; K.hud();
       K.banner('투수 교체', p.name, p.no !== '' ? `No.${p.no}` : '', 1800);
-      K.say(`KT 위즈 투수 교체! ${p.name}!`, true);
-      K.later(1900, fresh ? K.startPA : K.nextPitch);
+      K.call(true, 'pchange', K.voxName(p.name));
+      K.later(4000, fresh ? K.startPA : K.nextPitch);
     }, () => (fresh ? K.startPA() : K.nextPitch()));
   });
 
@@ -61,7 +61,7 @@
     e.preventDefault(); e.stopPropagation();
     const G = K.G; if (!G || !G.top || G.chargeUsed || !K.isSuper(K.curBat())) return;
     G.charge = !G.charge;
-    if (G.charge) { K.pop('⚡ 슈퍼 차지!', 'gold'); K.say('슈퍼 차지! 맞히면 무조건 홈런!', true); K.beep(523, 0.1, 'triangle', 0.15); K.beep(1046, 0.25, 'triangle', 0.15, 0.1); K.S.chargeT0 = performance.now(); }
+    if (G.charge) { K.pop('⚡ 슈퍼 차지!', 'gold'); K.call(true, 'charge'); K.beep(523, 0.1, 'triangle', 0.15); K.beep(1046, 0.25, 'triangle', 0.15, 0.1); K.S.chargeT0 = performance.now(); }
     K.updateSideBtns();
   });
 

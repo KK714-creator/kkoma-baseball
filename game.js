@@ -157,12 +157,26 @@
       else go();
     } catch (e) {}
   }
+  // 준비된 음성이 없는 말만 자동 음성으로 (끝나면 done)
+  function speak(text, done) {
+    if (MUTE || !('speechSynthesis' in window)) return false;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR'; u.rate = 1.12; u.pitch = 1.05;
+      if (!voice) pickVoice();
+      if (voice) u.voice = voice;
+      u.onend = u.onerror = done;
+      utts.push(u); if (utts.length > 8) utts.shift();
+      speechSynthesis.speak(u);
+      return true;
+    } catch (e) { return false; }
+  }
   const pickOne = a => a[(Math.random() * a.length) | 0];
   // 직접 녹음한 목소리 (설정에서 넣은 파일). 있으면 그걸, 없으면 자동 해설
   const voiceEl = new Audio(); voiceEl.setAttribute('playsinline', '');
   function playVoice(url) {
     if (!url || MUTE) return false;
-    try { speechSynthesis.cancel(); } catch (e) {}
+    if (window.__K.hush) window.__K.hush();
     try { voiceEl.src = url; voiceEl.currentTime = 0; voiceEl.volume = 1; const p = voiceEl.play(); if (p) p.catch(() => {}); return true; } catch (e) { return false; }
   }
   const builtin = {};
@@ -198,7 +212,8 @@
   $('muteBtn').onclick = () => {
     MUTE = !MUTE;
     $('muteBtn').textContent = MUTE ? '🔇' : '🔊';
-    if (MUTE) { try { speechSynthesis.cancel(); } catch (e) {} stopMusic(); }
+    if (MUTE) { window.__K.hush(); try { voiceEl.pause(); } catch (e) {} stopMusic(); }
+    window.__K.bedMute(MUTE);
   };
 
   // ================= 팀 / 상태 =================
@@ -309,6 +324,7 @@
 
   // 공유: 다른 부분에서 쓸 함수
   window.__K = { $, cv, ctx, S, POS, now, get G() { return G; }, get W() { return W; }, get H() { return H; },
+    caption, speak, audioCtx: () => AC, muted: () => MUTE, voiceBusy: () => !voiceEl.paused && !voiceEl.ended, stopVoiceEl: () => { try { voiceEl.pause(); } catch (e) {} },
     beep, fanfare, batCrack, mitt, swoosh, crowd, say, pickOne, playMusic, duckMusic, stopMusic, fadeMusic, unlock,
     hud, pop, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
     get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };

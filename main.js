@@ -26,7 +26,8 @@
   }
   function begin(team) {
     K.unlock();
-    K.say('꼬마 야구! 플레이 볼! KT 위즈 화이팅!');
+    K.hush(); K.bedOn();
+    K.call(true, 'game_start');
     K.newGame(team);
     K.show('game');
     K.resize();
@@ -51,7 +52,7 @@
   $('againBtn').onclick = () => begin(K.selTeam);
   $('homeBtn').onclick = () => {
     K.clearTimers(); K.stopMusic();
-    try { speechSynthesis.cancel(); } catch (e) {}
+    K.hush(); K.bedOff();
     S.celebrate = false;
     K.show('start');
   };
