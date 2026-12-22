@@ -107,12 +107,13 @@
   const btn = document.getElementById('cheerBtn'), pre = document.getElementById('prepBtn');
   // 경기 전에 재생기를 한 번 켜 둠: 처음 나오는 광고와 아이패드의 첫 터치를 여기서 미리 끝냄
   pre.onclick = () => {
-    if (!on || failed) return;
+    if (failed) return;
+    if (!on) btn.onclick();            // 꺼져 있으면 켜고 준비
     K.unlock(); load(); prep = true; seg = [1106, 1147]; t0 = performance.now(); box.classList.add('on');
     if (ready) start();
   };
   const label = () => { btn.textContent = on ? '📣 영상 켜짐' : '📣 영상 꺼짐'; btn.setAttribute('aria-pressed', on);
-    pre.hidden = !on; pre.textContent = prepared ? '✅ 응원가 준비됨' : '▶ 응원가 준비'; };
+    pre.textContent = on && prepared ? '✅ 응원가 준비됨' : '▶ 응원가 준비'; };
   btn.onclick = () => { on = !on; try { localStorage.setItem(LS, on ? 'on' : 'off'); } catch (e) {} label(); if (on) load(); else hide(); };
   label();
   document.getElementById('startBtn').addEventListener('click', load);
