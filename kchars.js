@@ -33,6 +33,19 @@ const KC = (function () {
   ];
   const KBUNT = K({ tw: 1.2, ln: 0.3, look: 1.4, dy: -0.02, aL: [-0.25, 0.05, 1], aR: [0.25, 0.0, 1], lL: [0.3, -1, 0.3], lR: [-0.1, -1, 0.45] });
   const KREADY = K({ ln: 0.38, dy: -0.015, aL: [0.3, -0.55, 0.8], aR: [-0.3, -0.55, 0.8], lL: [0.42, -1, 0], lR: [-0.42, -1, 0] });
+  // 타격 자세의 손 위치(g)와 방망이 방향(bt), 몸 기준 좌표. 머리가 큰 모델이라 방망이가 머리를 비켜 가도록 따로 정함
+  const grip = (p, g, bt) => { p.g = g; p.bt = bt; };
+  grip(KSTANCE, [-0.3, 0.29, 0.17], [-0.35, 0.9, 0.25]);
+  grip(KLOAD, [-0.36, 0.3, 0.12], [-0.4, 0.88, 0.2]);
+  grip(KSWING[1].p, [-0.26, 0.22, 0.22], [-0.88, 0.15, 0.5]);
+  grip(KSWING[2].p, [0.1, 0.2, 0.26], [0.15, -0.02, 1]);
+  grip(KSWING[3].p, [0.28, 0.24, 0.16], [0.9, 0.1, 0.45]);
+  grip(KSWING[4].p, [0.32, 0.29, 0], [0.6, 0.25, -0.75]);
+  grip(KSWING[5].p, [0.3, 0.33, -0.06], [0.3, 0.55, -0.78]);
+  grip(KBUNT, [0.27, 0.2, 0.1], [-0.05, 0.12, 1]);
+  const KBUNTMID = mixK(KSTANCE, KBUNT, 0.5); grip(KBUNTMID, [-0.1, 0.17, 0.27], [-0.7, 0.1, 0.7]);
+  const KBUNTDOWN = mixK(KSTANCE, KBUNT, 0.2); grip(KBUNTDOWN, [-0.27, 0.22, 0.2], [-0.9, 0.35, 0.35]);
+  const KBUNTING = [{ t: 0, p: KSTANCE }, { t: 0.25, p: KBUNTDOWN }, { t: 0.5, p: KBUNTMID }, { t: 1, p: KBUNT }];
   function mixK(A, B, t) {
     const o = {};
     for (const k in A) { const a = A[k], b = B[k]; o[k] = Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t; }
@@ -49,10 +62,10 @@ const KC = (function () {
       case 'bat': {
         if (o.swing >= 0) return framesK(KSWING, o.swing);
         const p = mixK(KSTANCE, KLOAD, ease(o.load || 0)), w = Math.sin(now / 260) * (1 - (o.load || 0)) * 0.08;
-        p.aL = [p.aL[0], p.aL[1] + w, p.aL[2]]; p.aR = [p.aR[0], p.aR[1] + w, p.aR[2]];
+        p.g = [p.g[0], p.g[1] + w * 0.2, p.g[2]];
         return p;
       }
-      case 'bunt': return mixK(KSTANCE, KBUNT, ease(o.k >= 1 ? 1 : o.k || 0));
+      case 'bunt': return framesK(KBUNTING, o.k >= 1 ? 1 : o.k || 0);
       case 'ready': { const p = Object.assign({}, KREADY); p.dy += Math.sin(now / 400 + (o.phase || 0)) * 0.006; return p; }
       default: return K({});
     }
@@ -85,6 +98,18 @@ const KC = (function () {
     }
     uv.needsUpdate = true;
   }
+  // 머리카락이 헬멧을 뚫고 나오지 않게, 헬멧 안쪽으로 눌러 넣음
+  function tuckHair(geo, headPos) {
+    if (geo.userData.tucked) return; geo.userData.tucked = true;
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) - headPos.x, y = pos.getY(i) - headPos.y - 0.215, z = pos.getZ(i) - headPos.z + 0.005;
+      if (y <= 0) continue;
+      const d = Math.hypot(x / 0.225, y / 0.17, z / 0.18);
+      if (d > 1) pos.setXYZ(i, headPos.x + x / d, headPos.y + 0.215 + y / d, headPos.z - 0.005 + z / d);
+    }
+    pos.needsUpdate = true;
+  }
   let loading = null;
   function load(base) {
     if (loading) return loading;
@@ -100,6 +125,11 @@ const KC = (function () {
             remapBody(o.geometry, o.skeleton.bones.map(b => b.name));
             if (!baseImg && o.material.map) baseImg = o.material.map.image;
           }
+          if (o.isMesh && o.name === 'head-mesh') {
+            const hb = g.scene.getObjectByName('head'); g.scene.updateMatrixWorld(true);
+            tuckHair(o.geometry, o.isSkinnedMesh ? o.worldToLocal(hb.getWorldPosition(V())) : V());
+          }
+          if (o.isMesh && o.material.map) { o.material.map.encoding = THREE.LinearEncoding; o.material.needsUpdate = true; }
           if (o.isMesh) o.frustumCulled = false;
         });
         assets[n] = { scene: g.scene, clips: g.animations };
@@ -127,7 +157,7 @@ const KC = (function () {
     band(CELL.shoes, '#2a2a2e', '#151518');
     band(CELL.belt, o.c1 || '#1a1a1a');
     const t = new THREE.CanvasTexture(c);
-    t.flipY = false; t.encoding = THREE.sRGBEncoding;
+    t.flipY = false;               // 화면 출력이 선형이라 텍스처도 그대로 써야 원래 색이 나옴
     texCache[key] = t;
     return t;
   }
@@ -257,10 +287,11 @@ const KC = (function () {
       B['leg-right'].quaternion.setFromUnitVectors(REST_LEG, dir(kp.lR));
       this.model.updateMatrixWorld(true);
       if (this.bat && (o.pose === 'bat' || o.pose === 'bunt')) {
-        const p = CH.poseOf(o, now);              // 방망이 방향은 기존 키프레임 사용
-        const bd = new THREE.Vector3(p.bat[0], p.bat[1], p.bat[2]).normalize();
+        const g = new THREE.Vector3(kp.g[0], kp.g[1], kp.g[2]);
+        this.aimLimb('arm-right', g, REST_ARM['arm-right']); this.aimLimb('arm-left', g, REST_ARM['arm-left']);
+        const bd = new THREE.Vector3(kp.bt[0], kp.bt[1], kp.bt[2]).normalize();
         const r = this.handPos('arm-right', v.c), l = this.handPos('arm-left', v.a.set(0, 0, 0));
-        this.bat.position.copy(r).lerp(l, 0.5);
+        this.bat.position.copy(r).lerp(l, Math.max(0, Math.min(1, (kp.g[0] + 0.3) / 0.6)));   // 머리에서 먼 쪽 손에 쥠
         this.bat.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bd);
         this.batDir = bd;
       }

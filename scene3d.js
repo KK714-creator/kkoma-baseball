@@ -9,9 +9,13 @@
   // 경기 계산 좌표(z = 투수 쪽 +) → 3D 좌표(z = 투수 쪽 -)
   const W3 = (x, y, z) => V3(x, y, -z);
 
-  if (!window.THREE) { document.getElementById('noGL').hidden = false; K.render3d = () => {}; return; }
+  // 3D를 쓸 수 없을 때: 빈 화면 대신 이유를 알려 줌
+  const no3d = msg => { const el = document.getElementById('noGL'); el.textContent = msg; el.hidden = false; K.render3d = () => {}; K.fireworks = () => {}; };
+  if (!window.THREE) { no3d('3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
   const glc = document.getElementById('gl');
-  const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' }); }
+  catch (e) { no3d('이 기기나 브라우저에서는 3D 화면을 켤 수 없어요. 아이패드 사파리에서 열거나, 앱을 모두 닫고 다시 열어 주세요.'); return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
   const scene = new THREE.Scene();
   const stadium = ST.build(scene);
