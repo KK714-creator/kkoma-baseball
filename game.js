@@ -189,24 +189,36 @@
 
   // 음악 (설정 화면에서 넣은 파일)
   let fadeT = null;
+  let bgmGain = null, musicVol = 0.8, talkDuck = 1;
+  function setMusicVol(v) {
+    musicVol = v; const x = v * talkDuck;
+    if (bgmGain) bgmGain.gain.setTargetAtTime(x, AC.currentTime, 0.12); else bgm.volume = x;
+  }
+  setInterval(() => {            // 해설이 나올 때는 음악을 작게
+    const d = window.__K && window.__K.talking && window.__K.talking() ? 0.35 : 1;
+    if (d !== talkDuck) { talkDuck = d; if (!bgm.paused) setMusicVol(musicVol); }
+  }, 150);
   function playMusic(url, vol) {
     stopMusic();
     if (!url || MUTE) return;
     try {
-      bgm.src = url; bgm.currentTime = 0; bgm.volume = vol == null ? 0.8 : vol;
+      if (AC && !bgmGain) {      // 게임 소리와 같은 길로 보내면 아이패드에서도 크기를 줄일 수 있음
+        try { const s = AC.createMediaElementSource(bgm); bgmGain = AC.createGain(); s.connect(bgmGain); bgmGain.connect(AC.destination); } catch (e) { bgmGain = null; }
+      }
+      bgm.src = url; bgm.currentTime = 0; setMusicVol(vol == null ? 0.8 : vol);
       const p = bgm.play(); if (p) p.catch(() => {});
     } catch (e) {}
   }
-  function duckMusic(v) { try { if (!bgm.paused) bgm.volume = v; } catch (e) {} }
+  function duckMusic(v) { try { if (!bgm.paused) setMusicVol(v); } catch (e) {} }
   function stopMusic() {
     clearInterval(fadeT);
     try { bgm.pause(); } catch (e) {}
   }
   function fadeMusic(ms) {
     clearInterval(fadeT);
-    const step = 50, dv = (bgm.volume || 0) / (ms / step);
+    const step = 50, dv = musicVol / (ms / step);
     fadeT = setInterval(() => {
-      try { bgm.volume = Math.max(0, bgm.volume - dv); if (bgm.volume <= 0.01) stopMusic(); } catch (e) { stopMusic(); }
+      try { setMusicVol(Math.max(0, musicVol - dv)); if (musicVol <= 0.01) stopMusic(); } catch (e) { stopMusic(); }
     }, step);
   }
   $('muteBtn').onclick = () => {

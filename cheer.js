@@ -67,22 +67,30 @@
   const last = {};
   K.cheer = {
     get on() { return on && !failed; },
+    get any() { return (on && !failed) || SET.hasMusic(); },
     title: b => songOf(b) ? b.name + ' 응원가' : '',
     batter(b) {
-      const s = songOf(b); if (s) return play(s[0], s[1], '', 90);
-      return this.chant('any');
+      const s = songOf(b);
+      if (!s) return this.chant('any');
+      return SET.situURL('any').then(u => on && !failed ? play(s[0], s[1], '', 90) : u && K.playMusic(u, 0.8));
     },
+    // 직접 넣은 음악이 있으면 그것만 재생하고, 없을 때만 영상
     chant(k) {
-      const L = CHANT[k].filter(x => x !== last[k]), c = L.length ? L[(Math.random() * L.length) | 0] : CHANT[k][0];
-      last[k] = c; return play(c[1], c[2], c[0], 80);
+      const G = K.G;
+      return SET.situURL(k).catch(() => null).then(u => { if (K.G !== G) return; if (u) { K.stopMusic(); K.playMusic(u, 0.8); } else video(k); });
     },
-    // 투구가 시작되면 작게. 아이패드는 소리 크기를 줄일 수 없어서 멈춤. 세로가 짧은 화면도 가리지 않게 멈춤
+    // 투구가 시작되면 작게. 아이패드는 영상 소리를 줄일 수 없어서 멈춤. 세로가 짧은 화면도 가리지 않게 멈춤
     pitching() { if (!seg) return; if (iOS || window.innerHeight < 560) hide(); else wantVol = 40; },
     stop: hide, load
   };
+  function video(k) {
+
+      const L = CHANT[k].filter(x => x !== last[k]), c = L.length ? L[(Math.random() * L.length) | 0] : CHANT[k][0];
+      last[k] = c; return play(c[1], c[2], c[0], 80);
+  }
   const stopMusic = K.stopMusic; K.stopMusic = () => { stopMusic(); hide(); };
   const btn = document.getElementById('cheerBtn');
-  const label = () => { btn.textContent = on ? '📣 응원가 켜짐' : '📣 응원가 꺼짐'; btn.setAttribute('aria-pressed', on); };
+  const label = () => { btn.textContent = on ? '📣 영상 켜짐' : '📣 영상 꺼짐'; btn.setAttribute('aria-pressed', on); };
   btn.onclick = () => { on = !on; try { localStorage.setItem(LS, on ? 'on' : 'off'); } catch (e) {} label(); if (on) load(); else hide(); };
   label();
   document.getElementById('startBtn').addEventListener('click', load);

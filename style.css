@@ -196,3 +196,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 #cheerTV iframe{display:block;width:240px;height:200px;border:0;border-radius:9px}
 #cheerTip{position:absolute;left:0;right:0;bottom:-46px;margin:0;padding:8px;border-radius:10px;background:#ed1c24;color:#fff;font-weight:900;font-size:17px;text-align:center}#cheerTip[hidden]{display:none}
 @media (max-height:560px){#cheerTV{top:calc(env(safe-area-inset-top) + 76px)}#game.introView #intro{left:calc(env(safe-area-inset-left) + 276px);max-width:44vw;padding:8px 18px 8px 10px}#cheerTip{bottom:4px}}
+
+.setMany{background:#fff6d6;border:2px solid #ffd23f;border-radius:14px;padding:12px 14px;margin:0 0 12px}.setMany p{margin:8px 0 0;font-size:15px;line-height:1.5;color:#3b3b3b}.setMany .many:empty{display:none}.setMany .many{font-weight:800}
+.setMany .fileBtn{display:inline-block;min-height:46px;line-height:30px}
