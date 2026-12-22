@@ -21,6 +21,7 @@
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let on = true; try { on = localStorage.getItem(LS) !== 'off'; } catch (e) {}
   let yt = null, ready = false, failed = false, seg = null, t0 = 0, wantVol = 90, lastVol = -1;
+  let locked = false, fix = 0, prep = false, prepared = false, req = 0;
   const box = document.createElement('div'); box.id = 'cheerTV';
   box.innerHTML = '<div id="cheerPlayer"></div><p id="cheerTip" hidden>▶ 한 번 눌러주세요</p>';
   document.body.appendChild(box);
@@ -38,14 +39,16 @@
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
     s.onerror = () => { failed = true; }; document.head.appendChild(s);
   }
-  function start() { try { yt.seekTo(seg[0], true); yt.playVideo(); lastVol = -1; } catch (e) {} }
+  // 정한 시간으로 옮겨진 것을 확인할 때까지는 소리를 내지 않음 (다른 선수 응원가가 새어 나오지 않게)
+  // (아이패드는 소리를 껐다 켜면 영상이 멈출 수 있어서 자리만 바로잡음)
+  function start() { locked = false; fix = performance.now(); lastVol = 0; try { if (!iOS) { yt.setVolume(0); yt.mute(); } yt.seekTo(seg[0], true); yt.playVideo(); } catch (e) {} }
   function hide() {
-    seg = null; box.classList.remove('on'); tip.hidden = true;
+    req++; seg = null; prep = false; box.classList.remove('on'); tip.hidden = true;
     try { if (ready) yt.pauseVideo(); } catch (e) {}      // 화면에서 숨길 때는 항상 멈춤
   }
   function play(s, e, label, vol) {
     if (!on || failed || K.muted()) return false;
-    seg = [s, e]; t0 = performance.now(); wantVol = vol || 90;
+    prep = false; seg = [s, e]; t0 = performance.now(); wantVol = vol || 90;
     box.classList.add('on');
     if (ready) start();
     return true;
@@ -57,7 +60,19 @@
     try {
       const st = yt.getPlayerState(), c = yt.getCurrentTime();
       tip.hidden = st === 1 || st === 3 || performance.now() - t0 < 2500;
-      if (st === 1 && c >= seg[1] - 0.4) return hide();
+      if (st === 1 && !locked) {
+        if (c >= seg[0] - 0.7 && c < Math.min(seg[1], seg[0] + 12)) { locked = true; lastVol = -1; if (!iOS) yt.unMute(); }
+        else if (performance.now() - fix > 900) { fix = performance.now(); yt.seekTo(seg[0], true); }   // 엉뚱한 곳이면 다시 옮김
+        return;
+      }
+      if (prep) {
+        tip.textContent = st === -1 || st === 5 || st === 2 ? '▶ 한 번 눌러주세요' : '광고가 끝나면 준비돼요';
+        if (locked && st === 1) { prepared = true; label(); hide(); }
+        return;
+      }
+      tip.textContent = '▶ 한 번 눌러주세요';
+      if (!locked) return;
+      if (c >= seg[1] - 0.4 || c < seg[0] - 1.5) return hide();
       const v = K.talking && K.talking() ? Math.round(wantVol * 0.35) : wantVol;   // 해설이 나올 때는 작게
       if (v !== lastVol) { yt.setVolume(v); lastVol = v; }
     } catch (e) {}
@@ -68,16 +83,16 @@
   K.cheer = {
     get on() { return on && !failed; },
     get any() { return (on && !failed) || SET.hasMusic(); },
-    title: b => songOf(b) ? b.name + ' 응원가' : '',
+    title: b => songOf(b) ? b.name + ' 응원가' : '안타 응원',
     batter(b) {
-      const s = songOf(b);
-      if (!s) return this.chant('any');
-      return SET.situURL('any').then(u => on && !failed ? play(s[0], s[1], '', 90) : u && K.playMusic(u, 0.8));
+      const s = songOf(b), my = ++req;
+      if (!s || !on || failed) return this.chant('any');
+      if (my === req) play(s[0], s[1], '', 90);
     },
     // 직접 넣은 음악이 있으면 그것만 재생하고, 없을 때만 영상
     chant(k) {
-      const G = K.G;
-      return SET.situURL(k).catch(() => null).then(u => { if (K.G !== G) return; if (u) { K.stopMusic(); K.playMusic(u, 0.8); } else video(k); });
+      const G = K.G, my = ++req;      // 그 사이에 다른 응원이 시작됐으면 재생하지 않음
+      return SET.situURL(k).catch(() => null).then(u => { if (K.G !== G || my !== req) return; if (u) { K.stopMusic(); K.playMusic(u, 0.8); } else video(k); });
     },
     // 투구가 시작되면 작게. 아이패드는 영상 소리를 줄일 수 없어서 멈춤. 세로가 짧은 화면도 가리지 않게 멈춤
     pitching() { if (!seg) return; if (iOS || window.innerHeight < 560) hide(); else wantVol = 40; },
@@ -89,8 +104,15 @@
       last[k] = c; return play(c[1], c[2], c[0], 80);
   }
   const stopMusic = K.stopMusic; K.stopMusic = () => { stopMusic(); hide(); };
-  const btn = document.getElementById('cheerBtn');
-  const label = () => { btn.textContent = on ? '📣 영상 켜짐' : '📣 영상 꺼짐'; btn.setAttribute('aria-pressed', on); };
+  const btn = document.getElementById('cheerBtn'), pre = document.getElementById('prepBtn');
+  // 경기 전에 재생기를 한 번 켜 둠: 처음 나오는 광고와 아이패드의 첫 터치를 여기서 미리 끝냄
+  pre.onclick = () => {
+    if (!on || failed) return;
+    K.unlock(); load(); prep = true; seg = [1106, 1147]; t0 = performance.now(); box.classList.add('on');
+    if (ready) start();
+  };
+  const label = () => { btn.textContent = on ? '📣 영상 켜짐' : '📣 영상 꺼짐'; btn.setAttribute('aria-pressed', on);
+    pre.hidden = !on; pre.textContent = prepared ? '✅ 응원가 준비됨' : '▶ 응원가 준비'; };
   btn.onclick = () => { on = !on; try { localStorage.setItem(LS, on ? 'on' : 'off'); } catch (e) {} label(); if (on) load(); else hide(); };
   label();
   document.getElementById('startBtn').addEventListener('click', load);

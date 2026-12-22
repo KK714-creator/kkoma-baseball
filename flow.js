@@ -29,7 +29,7 @@
     K.call(false, 'inn' + G.inning + (G.top ? 't' : 'b'), G.top ? (G.inning === 3 ? 'last' : G.inning === 4 ? 'extra' : null) : 'team' + oppNo());
     K.crowd(1.5, 0.15);
     if (G.top && G.inning > 1) K.later(1200, () => K.cheer.chant('half'));
-    K.later(G.inning === 1 && G.top ? 5000 : 2900, startPA);   // 첫 회는 인사말이 있어서 조금 더
+    K.later(G.inning === 1 && G.top ? 5000 : G.top && K.cheer.any ? 9000 : 2900, startPA);   // 첫 회는 인사말이 있어서 조금 더
   }
 
   function startPA() {
@@ -57,12 +57,13 @@
   // ---------- 타자 등장 장면 ----------
   function walkUp(b, dur, url) {
     const G = K.G, st = G.stats[b.key] || { ab: 0, h: 0 }, el = id => document.getElementById(id);
+    K.stopMusic();                  // 앞에서 나오던 응원을 끊고 새 타자의 응원가만
     const walk = G.top ? 4600 : 3000;
     const my = S.intro = { t0: now(), walk, dur, swings: G.top ? (dur > 9000 ? 3 : 1) : 0 };
     S.view = 'intro';
     el('inNo').textContent = b.no; el('inTop').textContent = `${G.top ? 'KT 위즈' : K.OPP.short} ${b.order}번 타자${b.pos ? ' · ' + b.pos : ''}`;
     el('inName').textContent = G.top ? b.name : K.OPP.name;
-    el('inSub').textContent = b.song && url ? '🎵 ' + b.song : G.top && !url && K.cheer.on && K.cheer.title(b) ? '🎵 ' + K.cheer.title(b) : st.ab ? `오늘 ${st.ab}타수 ${st.h}안타` : '오늘 첫 타석';
+    el('inSub').textContent = b.song && url ? '🎵 ' + b.song : G.top && !url && K.cheer.on ? '🎵 ' + K.cheer.title(b) : st.ab ? `오늘 ${st.ab}타수 ${st.h}안타` : '오늘 첫 타석';
     const go = () => {
       if (S.intro !== my || G.phase !== 'intro' || S.view !== 'intro') return;
       S.view = G.top ? 'bat' : 'pitch'; S.batterPose = 'stance';
