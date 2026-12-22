@@ -87,7 +87,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 #pad button{width:58px;height:52px;border-radius:10px;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.18);color:#fff;font-size:20px;font-weight:900}
 #pad button.on{background:#ffd23f;color:#4a2200;border-color:#fff}
 #pad .out{grid-column:1/4;width:auto;font-size:16px}
-#ytBox iframe,#cheerBox iframe{position:fixed;width:2px;height:2px;opacity:.01;left:0;bottom:0;border:0;pointer-events:none}
 
 /* ---------- 결과 ---------- */
 #result{flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle,rgba(10,30,70,.55),rgba(5,15,35,.9))}
@@ -180,3 +179,20 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 #lockPad button{height:70px;border-radius:16px;border:0;font-size:28px;font-weight:800;background:#fff;color:#1a2233}
 #lock.shake .lockIn{animation:shk .4s}
 @keyframes shk{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
+
+/* ---------- 타자 등장 ---------- */
+#intro,#introSkip{display:none}
+#game.introView #intro{display:flex}#game.introView #introSkip{display:block}#game.introView #bcard,#game.introView #hint{visibility:hidden}
+#intro{position:absolute;left:calc(env(safe-area-inset-left) + 18px);bottom:calc(env(safe-area-inset-bottom) + 22px);max-width:min(560px,66vw);align-items:center;gap:16px;background:rgba(10,18,40,.92);border-left:10px solid #ed1c24;border-radius:14px;padding:12px 26px 12px 16px;animation:introIn .45s ease-out}
+#inNo{font-style:normal;font-weight:900;font-size:clamp(44px,8vw,76px);line-height:1;color:#ffd23f;min-width:1.2em;text-align:center}
+#intro div{display:grid;min-width:0}#intro small{font-size:clamp(14px,2vw,18px);font-weight:700}#intro b{font-size:clamp(28px,5vw,48px);line-height:1.15;font-weight:900}#intro span{font-size:clamp(14px,2vw,18px);color:#ffd23f;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#introSkip{position:absolute;right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 26px);min-height:56px;padding:0 22px;border:3px solid #fff;border-radius:999px;background:rgba(10,18,40,.88);color:#fff;font:inherit;font-weight:800;font-size:18px;pointer-events:auto;cursor:pointer}
+@keyframes introIn{from{transform:translateX(-60px);opacity:0}}
+#game.introView #sideBtns{opacity:1;pointer-events:auto}
+
+/* ---------- 응원가 재생창 (전광판처럼 항상 보이게) ---------- */
+#cheerTV{position:fixed;z-index:30;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 92px);width:252px;height:212px;padding:4px;border:2px solid #ffd23f;border-radius:14px;background:#0a1228;box-shadow:0 8px 20px rgba(0,0,0,.4);visibility:hidden;opacity:0;transition:opacity .25s}
+#cheerTV.on{visibility:visible;opacity:1}
+#cheerTV iframe{display:block;width:240px;height:200px;border:0;border-radius:9px}
+#cheerTip{position:absolute;left:0;right:0;bottom:-46px;margin:0;padding:8px;border-radius:10px;background:#ed1c24;color:#fff;font-weight:900;font-size:17px;text-align:center}#cheerTip[hidden]{display:none}
+@media (max-height:560px){#cheerTV{top:calc(env(safe-area-inset-top) + 76px)}#game.introView #intro{left:calc(env(safe-area-inset-left) + 276px);max-width:44vw;padding:8px 18px 8px 10px}#cheerTip{bottom:4px}}

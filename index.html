@@ -37,6 +37,7 @@
       <button data-d="easy">쉬움</button><button data-d="normal">보통</button><button data-d="hard">어려움</button>
     </div>
     <button id="startBtn" class="big" disabled>PLAY BALL!</button>
+    <button id="cheerBtn" class="big ghost small">📣 응원가</button>
     <button id="setBtn" class="big ghost small">⚙️ 선수·음악</button>
     <button id="fsBtn" class="big ghost small">⛶ 전체화면</button>
   </div>
@@ -61,6 +62,8 @@
   <button id="fsBtn2" aria-label="전체화면">⛶</button>
 
   <div id="banner"><div id="banTop"></div><div id="banMain"></div><div id="banSub"></div></div>
+  <div id="intro"><i id="inNo"></i><div><small id="inTop"></small><b id="inName"></b><span id="inSub"></span></div></div>
+  <button id="introSkip" type="button">바로 시작 ▶</button>
   <div id="pop"></div>
   <div id="cmt"></div>
   <div id="hint"></div>
@@ -78,7 +81,6 @@
     <div id="pad"></div>
     <button id="throwBtn"><span>⚾</span><small>던지기!</small></button>
   </div>
-  <div id="ytBox"></div>
   <div id="camBox"><canvas id="camCv" width="176" height="132"></canvas><div id="camMsg"></div>
     <div class="camHelp">휘두르기 = 치기 · 던지는 동작 = 투구(손이 멈춘 자리가 코스)<br>두 손 번쩍 = 슈퍼 · 배 앞에 두 손 모으기 = 번트 · 한 손 번쩍 = 도루</div></div>
 </div>
@@ -92,7 +94,6 @@
     <button id="againBtn" class="big">다시 하기</button>
     <button id="homeBtn" class="big ghost">처음으로</button>
   </div>
-  <div id="cheerBox"></div>
 </div>
 
 <script src="lock.js"></script>
@@ -107,6 +108,7 @@
 <script src="game.js"></script>
 <script src="voicedata.js"></script>
 <script src="voice.js"></script>
+<script src="cheer.js"></script>
 <script src="flow.js"></script>
 <script src="scene3d.js"></script>
 <script src="main.js"></script>

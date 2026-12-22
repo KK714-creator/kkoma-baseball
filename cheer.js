@@ -1,0 +1,90 @@
+// ===== 응원가: 유튜브 재생창을 화면에 띄워서 해당 시간부터 재생 =====
+// 영상: 스포츠디비 SportsDB "kt wiz 응원가 모음 Ver.2026" (내려받지 않고 유튜브 재생기로 재생)
+(function () {
+  'use strict';
+  const K = window.__K, VID = 'K6nfwgHabr8', LS = 'kidball.cheer';
+  // 이름: [시작 초, 끝 초]
+  const SONG = {
+    최원준: [0, 55], 오윤석: [55, 111], 김상수: [111, 208], 류현인: [208, 267], 김현수: [267, 325], 허경민: [325, 393], 장성우: [393, 447],
+    안현민: [447, 515], 배정대: [565, 611], 힐리어드: [611, 656], 조대현: [656, 688], 한승택: [688, 744], 장진혁: [744, 788], 권동진: [788, 867],
+    김민혁: [867, 929], 강현우: [929, 979], 장준원: [979, 1052], 유준규: [1052, 1106]
+  };
+  const CHANT = {
+    any: [['안타를 쳐주세요', 1106, 1147], ['안타 날려주세요', 1147, 1181], ['홀짝 안타', 1308, 1337], ['오른쪽 왼쪽', 1337, 1367]],
+    full: [['풀카운트 어이', 1242, 1277], ['풀카운트 화이팅', 1277, 1292]],
+    walk: [['볼넷', 1292, 1308]],
+    hit: [['으쌰으쌰', 1367, 1391], ['kt wiz clap', 1181, 1208]],
+    hr: [['신난다송', 1208, 1223], ['승리를 위하여', 1542, 1554]],
+    half: [['kt wiz 승리하라', 1391, 1420]],
+    win: [['위닝케이티', 2306, 2421]]
+  };
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let on = true; try { on = localStorage.getItem(LS) !== 'off'; } catch (e) {}
+  let yt = null, ready = false, failed = false, seg = null, t0 = 0, wantVol = 90, lastVol = -1;
+  const box = document.createElement('div'); box.id = 'cheerTV';
+  box.innerHTML = '<div id="cheerPlayer"></div><p id="cheerTip" hidden>▶ 한 번 눌러주세요</p>';
+  document.body.appendChild(box);
+  const tip = box.querySelector('#cheerTip');
+
+  function load() {
+    if (load.done || !on) return; load.done = true;
+    window.onYouTubeIframeAPIReady = () => {
+      yt = new YT.Player('cheerPlayer', {
+        width: 240, height: 200, videoId: VID,
+        playerVars: { playsinline: 1, rel: 0, controls: 1, origin: location.origin },
+        events: { onReady: () => { ready = true; if (seg) start(); }, onError: () => { failed = true; hide(); } }
+      });
+    };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { failed = true; }; document.head.appendChild(s);
+  }
+  function start() { try { yt.seekTo(seg[0], true); yt.playVideo(); lastVol = -1; } catch (e) {} }
+  function hide() {
+    seg = null; box.classList.remove('on'); tip.hidden = true;
+    try { if (ready) yt.pauseVideo(); } catch (e) {}      // 화면에서 숨길 때는 항상 멈춤
+  }
+  function play(s, e, label, vol) {
+    if (!on || failed || K.muted()) return false;
+    seg = [s, e]; t0 = performance.now(); wantVol = vol || 90;
+    box.classList.add('on');
+    if (ready) start();
+    return true;
+  }
+  setInterval(() => {
+    if (!seg) return;
+    if (K.muted()) return hide();
+    if (!ready) return;
+    try {
+      const st = yt.getPlayerState(), c = yt.getCurrentTime();
+      tip.hidden = st === 1 || st === 3 || performance.now() - t0 < 2500;
+      if (st === 1 && c >= seg[1] - 0.4) return hide();
+      const v = K.talking && K.talking() ? Math.round(wantVol * 0.35) : wantVol;   // 해설이 나올 때는 작게
+      if (v !== lastVol) { yt.setVolume(v); lastVol = v; }
+    } catch (e) {}
+  }, 200);
+
+  const songOf = b => { const n = Object.keys(SONG).find(k => String(b.name).includes(k)); return n ? SONG[n] : null; };
+  const last = {};
+  K.cheer = {
+    get on() { return on && !failed; },
+    title: b => songOf(b) ? b.name + ' 응원가' : '',
+    batter(b) {
+      const s = songOf(b); if (s) return play(s[0], s[1], '', 90);
+      return this.chant('any');
+    },
+    chant(k) {
+      const L = CHANT[k].filter(x => x !== last[k]), c = L.length ? L[(Math.random() * L.length) | 0] : CHANT[k][0];
+      last[k] = c; return play(c[1], c[2], c[0], 80);
+    },
+    // 투구가 시작되면 작게. 아이패드는 소리 크기를 줄일 수 없어서 멈춤. 세로가 짧은 화면도 가리지 않게 멈춤
+    pitching() { if (!seg) return; if (iOS || window.innerHeight < 560) hide(); else wantVol = 40; },
+    stop: hide, load
+  };
+  const stopMusic = K.stopMusic; K.stopMusic = () => { stopMusic(); hide(); };
+  const btn = document.getElementById('cheerBtn');
+  const label = () => { btn.textContent = on ? '📣 응원가 켜짐' : '📣 응원가 꺼짐'; btn.setAttribute('aria-pressed', on); };
+  btn.onclick = () => { on = !on; try { localStorage.setItem(LS, on ? 'on' : 'off'); } catch (e) {} label(); if (on) load(); else hide(); };
+  label();
+  document.getElementById('startBtn').addEventListener('click', load);
+  document.getElementById('homeBtn').addEventListener('click', hide);
+})();

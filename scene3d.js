@@ -177,7 +177,11 @@
   let lastView = '';
   function setCam(view, t, snap) {
     let fov = 40;
-    if (view === 'bat') { wantPos.set(0.6, 2.25, 6.6); wantLook.set(-0.45, 0.9, -14); fov = 33; }
+    if (view === 'intro') {   // 등장: 타자 앞에서 비추며 따라감
+      const p = introAt(t), close = clamp((p.u - 0.75) / 0.25, 0, 1);
+      wantLook.set(p.x + 0.3 + close * 0.3, 0.95 - close * 0.05, -p.z);   // 왼쪽의 응원가 창에 가리지 않게
+      wantPos.set(p.x + lerp(2.6, 1.7, close), lerp(1.5, 1.15, close), -p.z - lerp(5.2, 3.9, close)); fov = 34;
+    } else if (view === 'bat') { wantPos.set(0.6, 2.25, 6.6); wantLook.set(-0.45, 0.9, -14); fov = 33; }
     else if (view === 'pitch') { wantPos.set(1.0, 2.5, -27.3); wantLook.set(0, 0.95, 0); fov = 20; }
     else if (view === 'field') {
       const fb = fieldBall(t);
@@ -242,6 +246,20 @@
   function drawUmpire() {
     const p = getP('ump', { c1: '#1f2733', c2: '#3a4657', jersey: '#2b3340', helmet: '#1f2733', pants: '#4a5363' }, { mask: true, sleeve: true });
     place(p, 0.15, -1.9, Math.PI, { pose: 'umpire' });
+  }
+  // ---------- 타자 등장 ----------
+  function introAt(t) {           // 대기 타석에서 타석까지 걸어오는 위치
+    const I = S.intro, e = t - I.t0, u = clamp(e / I.walk, 0, 1), s = u * (2 - u) * 0.35 + u * 0.65;
+    return { u, e, x: lerp(-8.6, -0.82, s), z: lerp(-2.6, 0.05, s) };
+  }
+  function drawIntro(b, t) {
+    const p = getP('b:' + b.key + teamKey(b), Object.assign(look(b), { no: b.no, name: b.name, short: String(b.name).replace(/^[^ ]+ /, '') }), { bat: true, flap: true });
+    const a = introAt(t), dirYaw = Math.atan2(7.78, -2.65);
+    if (a.u < 1) return place(p, a.x, a.z, dirYaw - 0.25 * Math.sin(a.u * 3.14), { pose: 'walk' }, 0.05);
+    // 타석에 도착: 몸을 돌려 연습 스윙을 하고 자세 잡기
+    const w = a.e - S.intro.walk, turn = clamp(w / 350, 0, 1), c = (w - 700) % 2300, n = Math.floor((w - 700) / 2300);
+    const left = S.intro.dur - a.e, sw = w > 700 && n < S.intro.swings && left > 700 && c < 900 ? clamp(c / 620, 0, 1) : -1;
+    return place(p, a.x, a.z, lerp(dirYaw, Math.PI / 2, turn), { pose: 'bat', load: 0, swing: sw }, 0.05);
   }
   function drawBatter(b, t) {
     const p = getP('b:' + b.key + teamKey(b), Object.assign(look(b), { no: b.no, name: b.name, short: String(b.name).replace(/^[^ ]+ /, '') }), { bat: true, flap: true });
@@ -410,6 +428,14 @@
         if (S.ball.super) { S.shakeUntil = t + 900; K.crowd(3.5, 0.35); K.fanfare(); }
       }
       setCam('field', t);
+    } else if (view === 'intro') {
+      const def = K.defTeam();
+      drawDefense(def, t, { outline: false });
+      drawPitcher(K.curPit(), t, false);
+      place(getP('c:' + teamKey(def), look(def), { glove: true, mask: true, sleeve: true }), 1.9, -1.7, Math.PI, { pose: 'crouch' }, 0.05);   // 포수는 옆으로 비켜 있음
+      drawIntro(K.curBat(), t);
+      setBall(null);
+      setCam('intro', t);
     } else {
       const def = K.defTeam();
       const bat = K.curBat();

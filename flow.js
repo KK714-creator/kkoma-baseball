@@ -28,6 +28,7 @@
     K.banner(half, main, G.top ? '공이 오면 치기 버튼!' : '던질 곳을 고르고 던지기!', 2000);
     K.call(false, 'inn' + G.inning + (G.top ? 't' : 'b'), G.top ? (G.inning === 3 ? 'last' : G.inning === 4 ? 'extra' : null) : 'team' + oppNo());
     K.crowd(1.5, 0.15);
+    if (G.top && G.inning > 1) K.later(1200, () => K.cheer.chant('half'));
     K.later(G.inning === 1 && G.top ? 5000 : 2900, startPA);   // 첫 회는 인사말이 있어서 조금 더
   }
 
@@ -42,19 +43,42 @@
     K.hud();
     document.getElementById('song').textContent = '';
     if (G.top) {
-      const song = b.song ? '🎵 ' + b.song : '';
-      document.getElementById('song').textContent = song;
-      K.banner(`${b.order}번 타자 · No.${b.no}`, b.name, song, 2200);
-      const on = G.bases.map((r, i) => r ? i + 1 : '').join('');
-      K.call(false, 'kt', 'bat' + b.order, K.voxName(b.name), on === '123' ? 'full' : on && Math.random() < 0.5 ? 'ron' + on : null, on.length > 1 ? K.maybe(0.35, 'a_chance') : null);
-      SET.audioURL(b.key).then(u => { if (u && K.G && K.curBat() === b) K.playMusic(u, 0.85); });
-      K.later(3000, firstPitch);
+      document.getElementById('song').textContent = b.song ? '🎵 ' + b.song : '';
+      S.intro = { t0: now(), walk: 1e9, dur: 1e9, swings: 0 }; S.view = 'intro';
+      SET.audioURL(b.key).catch(() => null).then(u => {
+        if (K.G !== G || K.curBat() !== b || G.phase !== 'intro') return;
+        walkUp(b, u || K.cheer.on ? 17000 : 8500, u);
+      });
     } else {
       K.stopMusic();
-      K.banner(`${K.OPP.name}`, `${b.order}번 타자`, '', 1500);
-      const full = G.bases.every(Boolean);
-      K.call(false, 'bat' + b.order, full ? 'oppfull' : null, full ? K.maybe(0.6, 'a_crisis') : null);
-      K.later(1900, firstPitch);
+      walkUp(b, 4600, null);
+    }
+  }
+  // ---------- 타자 등장 장면 ----------
+  function walkUp(b, dur, url) {
+    const G = K.G, st = G.stats[b.key] || { ab: 0, h: 0 }, el = id => document.getElementById(id);
+    const walk = G.top ? 4600 : 3000;
+    const my = S.intro = { t0: now(), walk, dur, swings: G.top ? (dur > 9000 ? 3 : 1) : 0 };
+    S.view = 'intro';
+    el('inNo').textContent = b.no; el('inTop').textContent = `${G.top ? 'KT 위즈' : K.OPP.short} ${b.order}번 타자${b.pos ? ' · ' + b.pos : ''}`;
+    el('inName').textContent = G.top ? b.name : K.OPP.name;
+    el('inSub').textContent = b.song && url ? '🎵 ' + b.song : G.top && !url && K.cheer.on && K.cheer.title(b) ? '🎵 ' + K.cheer.title(b) : st.ab ? `오늘 ${st.ab}타수 ${st.h}안타` : '오늘 첫 타석';
+    const go = () => {
+      if (S.intro !== my || G.phase !== 'intro' || S.view !== 'intro') return;
+      S.view = G.top ? 'bat' : 'pitch'; S.batterPose = 'stance';
+      K.duckMusic(0.3); K.cheer.pitching();
+      K.later(G.top ? 900 : 300, firstPitch);
+    };
+    el('introSkip').onclick = go;
+    K.later(dur, go);
+    const on = G.bases.map((r, i) => r ? i + 1 : '').join('');
+    if (G.top) {
+      if (url) { K.playMusic(url, 0.85); K.later(500, () => K.duckMusic(0.35)); K.later(4600, () => { if (S.view === 'intro') K.duckMusic(0.85); }); }
+      else K.later(3300, () => { if (S.intro === my && S.view === 'intro') K.cheer.batter(b); });   // 이름을 부른 다음 응원가
+      K.crowd(2.5, 0.16);
+      K.later(700, () => K.call(false, 'kb' + b.order, K.voxName(b.name), on === '123' ? 'full' : on && Math.random() < 0.5 ? 'ron' + on : null, on.length > 1 ? K.maybe(0.35, 'a_chance') : null));
+    } else {
+      K.later(400, () => K.call(false, 'bat' + b.order, on === '123' ? 'oppfull' : null, on === '123' ? K.maybe(0.6, 'a_crisis') : null));
     }
   }
   function firstPitch() {
@@ -448,7 +472,8 @@
           G.score[sd] += runs;
           K.pop('볼넷', 'blue');
           K.call(true, runs ? 'bbrun' : ktB ? ['bb1', 'bb2'] : 'bb1', ktB ? K.maybe(0.3, 'a_ball') : null);
-          return endPA(1500);
+          if (ktB) K.cheer.chant('walk');
+          return endPA(ktB && K.cheer.on ? 4500 : 1500);
         }
         K.pop('볼', 'blue'); K.call(false, ktB ? ['ball1', 'ball2', 'ball3'] : ['ball1', 'ball2'], cnt(), G.balls === 3 && G.strikes === 2 ? K.maybe(0.5, 'a_full') : null);
         break;
@@ -477,9 +502,9 @@
         K.call(true, line, hr && runs < 2 && !scoreTurn(runs) ? null : runs === 4 && !scoreTurn(runs) ? null : runLine(runs), an);
         if (ktB) {
           K.fanfare();
-          if (o.t === 'hr' || runs) SET.audioURL('cheer').then(u => u && K.playMusic(u, 0.8));
+          if (o.t === 'hr' || runs) SET.audioURL('cheer').then(u => { if (u) K.playMusic(u, 0.8); else K.cheer.chant(o.t === 'hr' ? 'hr' : 'hit'); });
         }
-        return endPA(o.t === 'hr' ? 2800 : 2300);
+        return endPA(ktB && K.cheer.on && (o.t === 'hr' || runs) ? 7500 : o.t === 'hr' ? 2800 : 2300);
       }
       case 'out':
         st.ab++;
@@ -490,7 +515,8 @@
         return endPA(1600);
     }
     K.hud();
-    K.later(1200, nextPitch);
+    if (ktB && G.balls === 3 && G.strikes === 2) K.later(400, () => K.cheer.chant('full'));
+    K.later(ktB && G.balls === 3 && G.strikes === 2 && o.k !== 'foul' && K.cheer.on ? 4500 : 1200, nextPitch);
   }
   // ---------- 해설 멘트 고르기 ----------
   const oppNo = () => Math.max(0, TEAMS.findIndex(t => t.name === K.OPP.name));
@@ -557,7 +583,7 @@
     document.getElementById('resScore').textContent = `KT ${k} : ${o} ${K.OPP.short}`;
     document.getElementById('resSub').textContent = sub;
     K.stopMusic();
-    if (k > o) { K.fanfare(); K.crowd(3, 0.3); SET.audioURL('cheer').then(u => u && K.playMusic(u, 0.85)); }
+    if (k > o) { K.fanfare(); K.crowd(3, 0.3); SET.audioURL('cheer').then(u => { if (u) K.playMusic(u, 0.85); else K.cheer.chant('win'); }); }
     if (k > o) K.call(true, ['win1', 'win2'], 'a_win');
     else if (k < o) K.call(true, 'tw' + oppNo(), 'lose', 'a_lose');
     else K.call(true, 'draw');

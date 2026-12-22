@@ -99,7 +99,8 @@
         if (b && b.mode === 'pitch' && !b.resolved && !b.pending && t - b.t0 >= b.dur + (G.top ? (K.motionLagNow || 0) : 0)) K.ballArrived(b);
         K.render3d(t, S.view);
         $('swingBtn').classList.toggle('ready', !!(b && b.mode === 'pitch' && !b.done && G.top));
-        $('game').classList.toggle('fieldView', S.view === 'field');
+        $('game').classList.toggle('fieldView', S.view === 'field' || S.view === 'intro');
+        $('game').classList.toggle('introView', S.view === 'intro' && G.phase === 'intro');
       }
     } catch (e) { console.error(e); }
     requestAnimationFrame(frame);

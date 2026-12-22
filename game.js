@@ -60,7 +60,7 @@
   const BUF = {};
   function loadSounds() {
     if (!AC || loadSounds.done) return; loadSounds.done = true;
-    ['hit', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small'].forEach(n => {
+    ['hit', 'hit2', 'hit3', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small'].forEach(n => {
       fetch('sounds/' + n + '.mp3').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
         try { const pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); }
       })).then(b => { BUF[n] = b; }).catch(() => {});
@@ -77,7 +77,7 @@
   }
   // 나무 배트 "딱!"
   function batCrack(power) {
-    if (power >= 1 ? sfx('hr', 1) : power < 0.5 ? sfx('foul', 0.9, 1.05) : sfx('hit', 0.8 + power * 0.2, 0.96 + Math.random() * 0.08)) return;
+    if (power >= 1 ? sfx('hr', 1) : power < 0.5 ? sfx('foul', 0.9, 0.97 + Math.random() * 0.06) : sfx(pickOne(['hit', 'hit2', 'hit3']), 0.85 + power * 0.15, 0.97 + Math.random() * 0.06)) return;
     if (MUTE || !AC) return;
     try {
       const t = AC.currentTime;

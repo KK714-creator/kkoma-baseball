@@ -8,7 +8,7 @@ const KC = (function () {
   const ARM_LEN = 0.262, LEG_LEN = 0.176;
   const REST_ARM = { 'arm-right': new THREE.Vector3(-0.253, 0, 0.065).normalize(), 'arm-left': new THREE.Vector3(0.253, 0, 0.065).normalize() };
   const REST_LEG = new THREE.Vector3(0, -1, 0);
-  const CLIP = { stand: 'idle', run: 'sprint', cheer: 'jump', crouch: 'crouch', umpire: 'idle', sad: 'emote-no', catch: 'holding-both' };
+  const CLIP = { stand: 'idle', run: 'sprint', walk: 'walk', cheer: 'jump', crouch: 'crouch', umpire: 'idle', sad: 'emote-no', catch: 'holding-both' };
   // ---------- 이 모델 전용 자세 (팔 방향은 몸통 기준, 다리 방향은 몸 기준 / 앞 = +z, 왼쪽 = +x) ----------
   const ease = t => t * t * (3 - 2 * t);
   const K = o => Object.assign({ tw: 0, ln: 0, sd: 0, look: 0, dy: 0, aL: [0.45, -0.85, 0.2], aR: [-0.45, -0.85, 0.2], lL: [0.12, -1, 0], lR: [-0.12, -1, 0] }, o);
@@ -270,6 +270,10 @@ const KC = (function () {
         this.play(clipName, now);
         this.mixer.update(dt * (pose === 'run' ? 1.3 : 1));
         this.model.updateMatrixWorld(true);
+        if (this.bat) {                        // 걸어 나올 때는 방망이를 어깨에 걸침
+          this.handPos('arm-right', this._v.c); this.bat.position.copy(this._v.c);
+          this.bat.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.45, 0.85, -0.2).normalize());
+        }
         this.attachHeld(null);
         return;
       }
@@ -328,7 +332,7 @@ const KC = (function () {
         this.handPos('arm-right', v.c);
         this.ball.position.copy(v.c); this.ball.visible = true;
       }
-      if (this.bat && (!o || o.pose !== 'bat' && o.pose !== 'bunt')) this.bat.visible = false;
+      if (this.bat && this.clipName !== 'walk' && (!o || o.pose !== 'bat' && o.pose !== 'bunt')) this.bat.visible = false;
       else if (this.bat) this.bat.visible = true;
     }
     batTipWorld(out) { return out.set(0, 0.4, 0).applyMatrix4(this.bat.matrixWorld); }
