@@ -325,6 +325,20 @@
     const el = $('pop');
     el.className = ''; void el.offsetWidth;
     el.textContent = text; el.className = 'on ' + (cls || '');
+    if (/\bhr\b/.test(cls || '')) {                   // 홈런은 글자가 하나씩 튀어나와요
+      el.textContent = '';
+      [...text].forEach((c, i) => { const s = document.createElement('span'); s.textContent = c === ' ' ? '\u00a0' : c; s.style.animationDelay = i * 0.09 + 's'; el.appendChild(s); });
+    }
+  }
+  // 큰 점수판: 전 점수를 보여 주고, 숫자가 뒤집히며 새 점수로
+  function scoreUp(sd, was, now, other) {
+    const el = $('runs'), kt = sd === 'kt', cell = kt ? $('rKT') : $('rOpp');
+    $('rKT').textContent = kt ? was : other; $('rOpp').textContent = kt ? other : was;
+    $('rOppT').textContent = OPP.short; $('rOppT').style.background = OPP.c1; $('rPlus').textContent = `+${now - was}점!`;
+    el.className = kt ? 'on' : 'on opp'; cell.classList.remove('flip');
+    clearTimeout(scoreUp.a); clearTimeout(scoreUp.b);
+    scoreUp.a = setTimeout(() => { void cell.offsetWidth; cell.classList.add('flip'); cell.textContent = now; hud(); beep(kt ? 1046 : 392, 0.12, 'triangle', 0.2); }, 600);
+    scoreUp.b = setTimeout(() => { el.className = ''; }, 2100);
   }
   function banner(top, main, sub, ms) {
     $('banTop').textContent = top || ''; $('banMain').textContent = main || ''; $('banSub').textContent = sub || '';
@@ -338,7 +352,7 @@
   window.__K = { $, cv, ctx, S, POS, now, get G() { return G; }, get W() { return W; }, get H() { return H; },
     caption, speak, audioCtx: () => AC, muted: () => MUTE, voiceBusy: () => !voiceEl.paused && !voiceEl.ended, stopVoiceEl: () => { try { voiceEl.pause(); } catch (e) {} },
     beep, fanfare, batCrack, mitt, swoosh, crowd, say, pickOne, playMusic, duckMusic, stopMusic, fadeMusic, unlock,
-    hud, pop, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
+    hud, pop, scoreUp, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
     get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
 
   function buildPad() {

@@ -170,7 +170,7 @@
       const q = 1 - Math.abs(diff) / win;
       const spray = Math.max(-0.95, Math.min(0.95, diff / win * 0.7 + (Math.random() - 0.5) * 0.25));
       b.pending = true;
-      if (G.charge) { G.charge = false; G.chargeUsed = true; setTimeout(() => contactAt(b, { k: 'hit', t: 'hr', super: true }, spray * 0.6), 125); }
+      if (G.charge) { G.charge = false; G.chargeUsed = true; S.hotUntil = now() + 900; setTimeout(() => contactAt(b, { k: 'hit', t: 'hr', super: true }, spray * 0.6), 125); }
       else setTimeout(() => contactAt(b, contact((0.38 + 0.42 * q) * D().hit, q, !b.inZone), spray), 125);
     } else {
       b.missSwing = true;
@@ -278,6 +278,19 @@
     const f = S.fielders.find(x => x.key === key);
     if (f) { f.from = f.pos.slice(); f.to = FIRST.slice(); f.t0 = T; f.t1 = T + ms; }
   }
+  // 판정 글자: 2D 타구 화면이면 그 베이스 옆에, 아니면 화면 가운데에
+  function verdict(text, cls, good) {
+    const b = S.ball, flat = b && b.mode === 'field' && S.view === 'field' && K.art2d && K.art2d.usable('field');
+    if (!flat) return K.pop(text, cls);
+    const e = b.segs[b.segs.length - 1].to, p = b.judge || { x: e[0], z: e[2] };
+    b.tag = { text, good, t: now(), x: p.x, z: p.z };
+  }
+  // 점수가 들어오면 큰 점수판을 띄우고 숫자를 바꿔요
+  function addRuns(sd, runs, wait) {
+    const G = K.G, was = G.score[sd]; G.score[sd] += runs; if (!runs) return;
+    const other = G.score[sd === 'kt' ? 'opp' : 'kt'];
+    K.later(wait, () => K.scoreUp(sd, was, was + runs, other));
+  }
   function stealPlay(from, pitchRes) {
     const G = K.G;
     G.phase = 'field'; S.view = 'field';
@@ -299,10 +312,10 @@
       G.stealArmed = false;
       if (safe) {
         G.bases[to] = runner; G.bases[from] = null;
-        K.pop('도루 세이프!'); K.call(true, to === 1 ? 'safe2' : 'safe3', K.maybe(0.5, 'a_steal')); K.crowd(1.4, 0.25); K.fanfare();
+        verdict('세이프!', '', true); K.call(true, to === 1 ? 'safe2' : 'safe3', K.maybe(0.5, 'a_steal')); K.crowd(1.4, 0.25); K.fanfare();
       } else {
         G.bases[from] = null; G.outs++;
-        K.pop('도루 아웃!', 'blue'); K.call(true, 'cs', K.maybe(0.5, 'a_cs'));
+        verdict('아웃!', 'blue'); K.call(true, 'cs', K.maybe(0.5, 'a_cs'));
       }
       K.hud();
       K.later(1500, () => {
@@ -336,7 +349,7 @@
       K.call(true, res.super ? 'superhit' : hr ? ['big1', 'big2'] : ['hit1', 'hit2', 'hit3', 'hit4']);
     };
     if (hold) setTimeout(go, hold); else go();
-    setTimeout(() => playInField(res, spray), flat ? 620 + (hold ? hold + 260 : 0) : 380);   // 2D 타석에서는 마무리 자세까지 보여 줌
+    setTimeout(() => playInField(res, spray), flat ? (hold ? 880 + hold : S.batterPose === 'bunt' ? 620 : 800) : 380);   // 2D 타석에서는 마무리 자세까지 보여 줌
   }
 
   // ---------- 타구 → 수비 화면 ----------
@@ -451,14 +464,15 @@
     if (!G || G.over) return;
     const sd = K.batSide(), b = K.curBat(), ktB = G.top;
     const st = G.stats[b.key] || (G.stats[b.key] = { ab: 0, h: 0 });
+    const had = G.score[sd];
     if (o.k !== 'strike' && o.k !== 'ball' && o.k !== 'foul') { G.buntArmed = false; G.stealArmed = false; }
     switch (o.k) {
       case 'bunt': {
         if (o.t === 'single') {
           st.ab++; st.h++;
           const runs = advance(1, b);
-          G.score[sd] += runs;
-          K.pop('번트 안타!'); K.call(true, 'bunthit', runLine(runs), K.maybe(0.5, 'a_bunt'));
+          addRuns(sd, runs, 1400);
+          verdict('세이프!', '', true); K.call(true, 'bunthit', runLine(runs), K.maybe(0.5, 'a_bunt'));
           K.fanfare(); K.crowd(1.4, 0.25);
         } else {
           G.outs++;
@@ -466,14 +480,14 @@
           if (G.outs < 3) {
             const nb = [null, null, null];
             G.bases.forEach((r, i) => { if (!r) return; if (i + 2 >= 4) runs++; else nb[i + 1] = r; });
-            G.bases = nb; G.score[sd] += runs;
+            G.bases = nb; addRuns(sd, runs, 1400);
           }
-          K.pop('희생번트', 'blue');
+          verdict('아웃!', 'blue');
           if (G.outs < 3) K.call(true, 'sac', runLine(runs), K.maybe(0.5, 'a_bunt'));
           else K.call(true, 'buntout');
         }
         S.batterPose = 'stance';
-        return endPA(2000);
+        return endPA(G.score[sd] > had ? 3700 : 2000);
       }
       case 'strike':
         G.strikes++;
@@ -493,11 +507,11 @@
         G.balls++;
         if (G.balls >= 4) {
           const runs = walk(b);
-          G.score[sd] += runs;
+          addRuns(sd, runs, 1000);
           K.pop('볼넷', 'blue');
           K.call(true, runs ? 'bbrun' : ktB ? ['bb1', 'bb2'] : 'bb1', ktB ? K.maybe(0.3, 'a_ball') : null);
           if (ktB) K.cheer.chant('walk');
-          return endPA(ktB && K.cheer.any ? 4500 : 1500);
+          return endPA(ktB && K.cheer.any ? 4500 : runs ? 3400 : 1500);
         }
         K.pop('볼', 'blue'); K.call(false, ktB ? ['ball1', 'ball2', 'ball3'] : ['ball1', 'ball2'], cnt(), G.balls === 3 && G.strikes === 2 ? K.maybe(0.5, 'a_full') : null);
         break;
@@ -514,9 +528,9 @@
         st.ab++; st.h++;
         const n = { single: 1, double: 2, triple: 3, hr: 4 }[o.t];
         const runs = advance(n, b);
-        G.score[sd] += runs;
+        addRuns(sd, runs, o.t === 'hr' ? 2150 : 1400);
         const label = o.super ? '⚡ 슈퍼 홈런!!' : { single: '안타!', double: '2루타!', triple: '3루타!', hr: '홈런!!' }[o.t];
-        K.pop(label, o.super ? 'gold' : ktB ? '' : 'red');
+        K.pop(label, (o.super ? 'gold' : ktB ? '' : 'red') + (o.t === 'hr' ? ' hr' : ''));
         let line, hr = o.t === 'hr';
         if (o.super) line = 'superhr';
         else if (hr) line = !ktB ? 'opphr' : runs === 4 ? 'grand' : ['hr1', 'hr2', 'hr3', 'hr4'];
@@ -528,12 +542,12 @@
           K.fanfare();
           if (o.t === 'hr' || runs) K.cheer.chant(o.t === 'hr' ? 'hr' : 'hit');
         }
-        return endPA(ktB && K.cheer.any && (o.t === 'hr' || runs) ? 7500 : o.t === 'hr' ? 2800 : 2300);
+        return endPA(ktB && K.cheer.any && (o.t === 'hr' || runs) ? 7500 : o.t === 'hr' ? 4300 : runs ? 3600 : 2300);
       }
       case 'out':
         st.ab++;
         G.outs++;
-        K.pop('아웃!', ktB ? 'blue' : '');
+        verdict('아웃!', ktB ? 'blue' : '', !ktB);
         K.call(true, o.t === 'ground' ? (o.by === 'SS' ? 'gr2' : o.by === '2B' ? 'gr3' : o.by === '1B' ? 'line' : 'gr1')
           : o.by === 'CF' ? ['fl1', 'fl2'] : 'fl1', outLine(), !ktB ? K.maybe(0.35, 'nice', 'a_out2') : K.maybe(0.35, 'a_out1'));
         return endPA(1600);

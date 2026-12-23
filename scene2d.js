@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224b';
+  const BW = 1671, BH = 941, V = '?v=1224c';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -122,7 +122,7 @@
     drawBall(p, i => k - i * 0.028 > 0 && k < 1.1 ? flight(b, k - i * 0.028) : null);
   }
   const contact = () => S.batterPose === 'bunt' && bunt.hit ? bunt.hit : SA.hit;     // 공이 방망이에 맞은 자리
-  function launched(b, t) {
+  function path(b, t) {                                 // 맞은 공이 날아가는 길 f(k)와 지금 자리 k
     const HITP = contact();
     const e = Math.max(0, t - b.t0 - (b.hold || FREEZE));
     const f = b.mode === 'foulpop'
@@ -132,10 +132,38 @@
       : b.up < 0
         ? k => [lp(HITP[0], 915 + b.spray * 560, k), k < 0.3 ? lp(HITP[1], 690, k / 0.3) : lp(690, 500, (k - 0.3) / 0.7) - Math.abs(Math.sin((k - 0.3) * 9)) * 34 * (1 - k), lp(43, 7, Math.sqrt(k))]
         : b.hold                                        // 홈런: 더 높이, 더 멀리
-          ? k => [lp(HITP[0], 940 + b.spray * 760, k), HITP[1] - 700 * Math.sin(k * 1.5), lp(46, 9, Math.sqrt(k))]
-        : k => [lp(HITP[0], 930 + b.spray * 620, k), HITP[1] - 640 * Math.sin(k * 1.6), lp(43, 6, Math.sqrt(k))];
+          ? k => [lp(HITP[0], 940 + b.spray * 760, k), HITP[1] - 940 * Math.sin(k * 1.5), lp(46, 9, Math.sqrt(k))]
+        : k => [lp(HITP[0], 930 + b.spray * 620, k), HITP[1] - 800 * Math.sin(k * 1.6), lp(43, 6, Math.sqrt(k))];
     if (b.dir2 == null) b.dir2 = Math.random() * 2 - 1;
-    const k = e / (b.mode === 'foulpop' ? 520 : S.batterPose === 'bunt' ? 760 : b.hold ? 800 : 480);
+    const k = e / (b.mode === 'foulpop' ? 520 : S.batterPose === 'bunt' ? 760 : b.hold ? 800 : FLY);
+    return { f, k, e };
+  }
+  // 치면 화면이 공을 따라 움직여요 (번트는 그대로)
+  const FLY = 720;
+  function follow(b, t) {
+    if (!b || S.batterPose === 'bunt' || (b.mode !== 'launch' && b.mode !== 'foulpop')) return null;
+    const { f, k, e } = path(b, t), foul = b.mode === 'foulpop'; if (e <= 0) return null;
+    const u = ease(cl(e / 340, 0, 1)) * (foul ? 0.6 * (1 - ease(cl((e - 480) / 320, 0, 1))) : b.up < 0 ? 0.6 : 0.88); if (u <= 0) return null;
+    const p = f(Math.min(k, 1)), z = 1 + 0.16 * u, s = sc * z, x = lp(ox + p[0] * sc, K.W * 0.5, u), y = lp(oy + p[1] * sc, K.H * 0.42, u);
+    return { u, s, x: cl(x - p[0] * s, Math.min(0, K.W - BW * s), 0), y: Math.max(y - p[1] * s, BH * s >= K.H ? K.H - BH * s : oy - (BH * s - BH * sc) / 2), p, q: f(Math.max(0, Math.min(k, 1) - 0.06)) };
+  }
+  let skyC = null;
+  function sky2(a) {                                    // 위로 올라가면 보이는 하늘과 구름
+    if (!skyC) { skyC = document.createElement('canvas'); skyC.width = 6; skyC.height = 1; skyC.getContext('2d').drawImage(I.bg, 0, 0, I.bg.width, 4, 0, 0, 6, 1); }
+    g.globalAlpha = a; g.drawImage(skyC, 0, 0, 6, 1, -20, -2200, BW + 40, 2203); g.globalAlpha = 1;
+    for (const [x, y, s] of [[330, -170, 1.1], [1290, -300, 1.4], [690, -520, 1.5], [180, -700, 1.2], [1460, -760, 1.2], [960, -960, 1.6]]) for (let i = 0; i < 9; i++) { const d = i - 4; glow(x + d * 44 * s, y - (16 - d * d) * 3.4 * s + (i % 2) * 14 * s, (52 + (i * 37) % 30) * s, '255,255,255', 0.85 * a); }
+  }
+  function rush(v) {                                    // 화면이 움직일 때 스치는 바람 줄
+    const dx = v.p[0] - v.q[0], dy = v.p[1] - v.q[1], d = Math.hypot(dx, dy); if (d < 8) return;
+    const L = Math.min(260, d * 3.2), a = Math.min(0.34, d / 260) * v.u; g.strokeStyle = '#fff'; g.lineCap = 'round';
+    for (let i = 0; i < 16; i++) {
+      const r = Math.abs(Math.sin(i * 91.7) * 4375.5) % 1, X = v.p[0] + (r - 0.5) * 1500, Y = v.p[1] + ((i * 0.618) % 1 - 0.5) * 1100; if (Math.hypot(X - v.p[0], Y - v.p[1]) < 130) continue;
+      g.globalAlpha = a * (0.4 + r * 0.6); g.lineWidth = 2 + r * 4; g.beginPath(); g.moveTo(X, Y); g.lineTo(X - dx / d * L, Y - dy / d * L); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  function launched(b, t) {
+    const { f, k, e } = path(b, t);
     if (k >= 1) return;                                 // 멀리 날아가 보이지 않음
     if (b.hold && e > 0) comet(j => k - j * 0.022 > 0 ? f(k - j * 0.022) : null, 18, b.hr, t, 1);
     drawBall(f(k), i => !b.hold && k - i * 0.035 > 0 ? f(k - i * 0.035) : null);
@@ -143,7 +171,11 @@
   function zone(b, t) {
     const ready = b && b.mode === 'pitch' && !b.done;
     g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(ZN.x - ZN.w, ZN.y - ZN.h, ZN.w * 2, ZN.h * 2);
-    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 4; g.strokeRect(ZN.x - ZN.w, ZN.y - ZN.h, ZN.w * 2, ZN.h * 2);
+    for (const [w, col] of [[15, 'rgba(70,24,0,.75)'], [8, '#ff9a1f']]) {                              // 네 귀퉁이만 주황색으로
+      g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+      for (const i of [-1, 1]) for (const j of [-1, 1]) { const X = ZN.x + i * ZN.w, Y = ZN.y + j * ZN.h; g.moveTo(X - i * 46, Y); g.lineTo(X, Y); g.lineTo(X, Y - j * 46); }
+      g.stroke();
+    }
     if (!ready || b.swung) return;
     const c = target(b), ideal = b.dur - CONTACT, k = cl((ideal - (t - b.t0)) / ideal, 0, 1);     // 원이 공 크기로 줄어들 때가 칠 때
     g.strokeStyle = k < 0.15 ? 'rgba(255,80,80,.95)' : 'rgba(255,215,0,.95)'; g.lineWidth = 7;
@@ -152,11 +184,13 @@
   }
 
   // ---------- 타자 ----------
+  const hot = () => K.G.charge || K.now() < S.hotUntil;
   function smear(a0, a1, al) {
+    const C = hot() ? '90,205,255' : '255,248,225', on = hot() ? 1.35 : 1;
     g.save(); g.translate(500, 430); g.scale(1, 0.42);
     const q = g.createRadialGradient(0, 0, 230, 0, 0, 520);
-    q.addColorStop(0, 'rgba(255,248,225,0)'); q.addColorStop(0.85, `rgba(255,248,225,${al * 0.75})`); q.addColorStop(1, `rgba(255,255,255,${al * 0.2})`);
-    g.strokeStyle = q; g.globalAlpha = 0.34; g.lineWidth = 290;
+    q.addColorStop(0, `rgba(${C},0)`); q.addColorStop(0.85, `rgba(${C},${Math.min(1, al * 0.75 * on)})`); q.addColorStop(1, `rgba(255,255,255,${al * 0.2})`);
+    g.strokeStyle = q; g.globalAlpha = 0.34 * on; g.lineWidth = 290;
     for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(0, 0, 375, a0 + (a1 - a0) * i / 6, a1); g.stroke(); }
     g.restore();
   }
@@ -270,6 +304,14 @@
     const p = 0.5 + 0.5 * Math.sin(t / 120), q = g.createRadialGradient(405, 480, 60, 405, 480, 560);
     q.addColorStop(0, `rgba(255,214,60,${0.55 + p * 0.25})`); q.addColorStop(0.6, `rgba(255,190,0,${0.28 + p * 0.15})`); q.addColorStop(1, 'rgba(255,190,0,0)');
     g.fillStyle = q; g.fillRect(-200, -90, 1210, 1130);
+    g.save(); g.translate(430, 893); g.scale(1, 0.26);       // 발밑에서 도는 파란 빛 고리
+    const w = g.createRadialGradient(0, 0, 60, 0, 0, 400); w.addColorStop(0, 'rgba(60,190,255,.9)'); w.addColorStop(0.7, 'rgba(20,110,255,.7)'); w.addColorStop(1, 'rgba(40,130,255,0)'); g.fillStyle = w; g.beginPath(); g.arc(0, 0, 400, 0, 7); g.fill();
+    for (const [r, n, v, lw] of [[330, 3, 1, 26], [245, 5, -1.6, 18]]) for (let i = 0; i < n; i++) { const a = t / 420 * v + i * Math.PI * 2 / n; g.strokeStyle = i % 2 ? '#7fe0ff' : '#e8fbff'; g.lineWidth = lw * (1 + 0.3 * p); g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, r, a, a + Math.PI * 1.35 / n); g.stroke(); }
+    g.restore();
+    for (let i = 0; i < 9; i++) {                       // 고리에서 솟는 빛기둥
+      const u = (t / 620 + i * 0.37) % 1, a = i * 2.4, X = 430 + Math.cos(a) * 320, Y = 893 + Math.sin(a) * 80, h = 190 * Math.sin(u * Math.PI), l = g.createLinearGradient(0, Y - h, 0, Y);
+      l.addColorStop(0, 'rgba(120,225,255,0)'); l.addColorStop(1, 'rgba(150,235,255,.8)'); g.fillStyle = l; g.fillRect(X - 8, Y - h, 16, h);
+    }
     for (let i = 0; i < 18; i++) {
       const u = (t / 900 + i / 18 * 7.3) % 1, x = 405 + Math.sin(i * 2.4) * 290 + Math.sin(t / 200 + i) * 14;
       g.globalAlpha = 1 - u; g.fillStyle = i % 2 ? '#fff3a0' : '#ffb300'; g.beginPath(); g.arc(x, 900 - u * 860, 11 * (1 - u * 0.5), 0, 7); g.fill();
@@ -321,7 +363,7 @@
     if (on > 0) {
       const q = g.createRadialGradient(x, y, 90, x, y, 900);
       q.addColorStop(0, `rgba(8,10,44,${0.3 * on})`); q.addColorStop(0.35, `rgba(8,10,44,${0.62 * on})`); q.addColorStop(1, `rgba(4,4,26,${0.82 * on})`);
-      g.fillStyle = q; g.fillRect(-ox / sc - 150, -oy / sc - 150, K.W / sc + 300, K.H / sc + 300);
+      g.fillStyle = q; g.fillRect(-1500, -2500, 5000, 5000);
       glow(405, 470, 640, sup ? '255,190,40' : '255,236,170', 0.34 * on);                                    // 타자 뒤의 빛
     }
     const ln = cl(d / 90, 0, 1) * (1 - cl((d - h) / 200, 0, 1));
@@ -396,19 +438,22 @@
     const hr = b && b.mode === 'launch' && b.hold ? b : null, hd = hr ? t - hr.t0 : 0;
     let m = hr ? (hd < hr.hold ? 5 * cl(1 - hd / 200, 0, 1) : 0) : b && (b.mode === 'launch' || b.mode === 'foulpop') ? cl(1 - (t - b.t0) / 320, 0, 1) * 16 : 0;
     if (S.shakeUntil && t < S.shakeUntil) m = Math.max(m, (S.shakeUntil - t) / 900 * 34);
+    const v = follow(b, t), s0 = v ? v.s : sc;
     g.save();
-    g.translate(ox + (Math.random() - 0.5) * m * sc, oy + (Math.random() - 0.5) * m * sc); g.scale(sc, sc);
+    g.translate((v ? v.x : ox) + (Math.random() - 0.5) * m * sc, (v ? v.y : oy) + (Math.random() - 0.5) * m * sc); g.scale(s0, s0);
     if (hr) {                                           // 홈런: 맞은 곳으로 화면이 다가갔다가 풀림
       const near = hd < hr.hold ? 1 - Math.pow(1 - cl(hd / 220, 0, 1), 3) : 1 - ease(cl((hd - hr.hold) / 420, 0, 1)), z = 1 + 0.1 * near;
       g.translate(760 - (W / sc < 1300 ? 105 * near : 0), 480); g.scale(z, z); g.translate(-760, -480);          // 휴대폰 세로에서는 맞는 곳이 가운데로 오게
     }
+    if (v) sky2(cl(v.u * 3, 0, 1));
     put('bg'); crowd(b, t);
+    if (v) { for (let i = 0; i < 24; i++) { g.globalAlpha = cl(v.u * 3, 0, 1) * Math.pow(1 - i / 24, 1.5); g.drawImage(skyC, 0, 0, 6, 1, -20, i * 6, BW + 40, 6); } g.globalAlpha = 1; rush(v); }          // 하늘 이음새를 부드럽게
     pitcher(t);
     zone(b, t);
     if (hr) homerBack(hr, t); else if (b && b.mode === 'launch' && b.hit && t - b.t0 < 170) {      // 안타: 작은 충격 별
       const d = (t - b.t0) / 170, z = back(d * 1.8) * (1 + 0.3 * d); g.globalAlpha = 1 - d * d; star(...SA.hit, 9, 52 * z, 108 * z, 0.2, '#ffc21a'); star(...SA.hit, 8, 34 * z, 70 * z, 0.5, '#fffbe0'); g.globalAlpha = 1;
     }
-    if (K.G.charge) aura(t);
+    if (hot()) aura(t);
     const out = b && (b.mode === 'launch' || b.mode === 'foulpop');
     if (b && b.mode === 'pitch' && !b.pending) pitched(b, t);
     batter(b, t);
@@ -445,7 +490,7 @@
     const w = 1 + 0.00013238 * x + 0.01742413 * z;
     return [(18.0557 * x + 11.709 * z + 672) / w, (0.06553 * x + 2.49092 * z + 614) / w, 18.06 / w];
   }
-  const sizeAt = s => 142 * (s / 18) / TALL;           // 땅이 멀어지며 작아지는 만큼 선수도 똑같이 작아지게 (진짜 원근)
+  const sizeAt = s => 96 * (s / 18) / TALL;           // 땅이 멀어지며 작아지는 만큼 선수도 똑같이 작아지게 (진짜 원근)
   // 자세 속 한 점(글러브, 손)이 그림에서 놓이는 자리
   function ptOf(k, x, z, flip) { const p = FP[k], c = ground(x, z), q = sizeAt(c[2]); return [c[0] + (p[4] - p[3]) * q * (flip ? -1 : 1), c[1] + (p[5] - p[2]) * q + p[1] * q * 0.04]; }
   function man(im, k, x, z, o) {
@@ -464,7 +509,7 @@
   }
 
   // 이 타구를 누가 받고 누가 던지는지 한 번만 정리
-  const SIDE = [-4.5, 0.9];                            // 아웃·세이프를 가리는 베이스에서는 받는 수비수가 베이스 왼쪽에 비켜서서, 달려온 주자에 가리지 않게
+  const SIDE = [-3.1, 0.6];                            // 아웃·세이프를 가리는 베이스에서는 받는 수비수가 베이스 왼쪽에 비켜서서, 달려온 주자에 가리지 않게
   let plan = { of: null, get: [] };
   function readPlay(b) {
     if (plan.of === b) return plan;
@@ -487,7 +532,7 @@
     const x = lp(sg.from[0], sg.to[0], s), z = lp(sg.from[2], sg.to[2], s);
     const y = Math.max(0.08, lp(sg.from[1], sg.to[1], s) + (sg.bounce ? Math.abs(Math.sin(s * Math.PI * sg.bounce)) * sg.peak * (1 - s) : 4 * sg.peak * s * (1 - s)));
     const c = ground(x, z), lift = u => u * 0.89;
-    let X = c[0], Y = c[1] - y * lift(c[2]), r = Math.max(4 / cam.z, 11 * Math.pow(c[2] / 18, 0.75) * (1 + y / 75));
+    let X = c[0], Y = c[1] - y * lift(c[2]), r = Math.max(4 / cam.z, 9 * Math.pow(c[2] / 18, 0.75) * (1 + y / 75));
     const e = ground(sg.to[0], sg.to[2]), a = ground(sg.from[0], sg.from[2]);
     if (got) { const p = ptOf(got.pose, got.at[0], got.at[1], got.side), k = s * s; X += (p[0] - e[0]) * k; Y += (p[1] - e[1] + sg.to[1] * lift(e[2])) * k; r *= 1 - 0.15 * k; }
     if (b.hr) { const k = s * s; Y -= (b.super ? 175 : 34) * k; r *= 1 - (b.super ? 0.55 : 0.1) * k; }       // 관중석으로, 슈퍼 홈런은 경기장 밖 하늘로
@@ -518,7 +563,7 @@
           k = q.pose; const d = t - q.te; o = { flip: q.side, sy: d > 0 && d < 260 ? 1 - 0.07 * Math.sin(d / 260 * Math.PI) : 1 };        // 공을 받는 순간 살짝 눌림
         }
       });
-      out.push({ im, k, x: f.pos[0] + sx, z: f.pos[1] + sz, o, wide: k === 'ready' || k === 'up' ? 62 : 70 });
+      out.push({ im, k, who: f, x: f.pos[0] + sx, z: f.pos[1] + sz, o, wide: k === 'ready' || k === 'up' ? 62 : 70 });
     });
     out.push({ im, k: 'ready', x: 0, z: 18.4, o: { sy: 1 + 0.013 * Math.sin(t / 270) }, wide: 62 });      // 투수
     const b = plan.of, d = b && b.segs[0].from[2] < 0 ? t - b.segs[0].t0 : -1, hop = d > -160 && d < 260 && d !== -1 ? Math.sin((d + 160) / 420 * Math.PI) : 0;       // 도루: 벌떡 일어나며 던짐
@@ -584,18 +629,50 @@
     }
     cam.t = t; cam.x = cl(cam.x, vw / 2, FW - vw / 2); cam.y = cl(cam.y, vh / 2, FH - vh / 2);
   }
+  // 공을 받을 수비수 발밑의 주황색 고리와 이름표
+  const POSN = { P: '투수', C: '포수', '1B': '1루수', '2B': '2루수', '3B': '3루수', SS: '유격수', LF: '좌익수', CF: '중견수', RF: '우익수' };
+  function catcherNow(b, t) {
+    if (!b || t < b.segs[0].t0) return null;
+    return plan.get.find(q => q && t < q.te + 260) || null;
+  }
+  function ring(p, t) {
+    const c = ground(p.x, p.z), q = sizeAt(c[2]), r = 112 * q * (1 + 0.1 * Math.sin(t / 85));
+    g.save(); g.translate(c[0], c[1]); g.scale(1, 0.42);
+    g.fillStyle = 'rgba(255,140,20,.3)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    g.lineWidth = 26 * q; g.strokeStyle = 'rgba(80,28,0,.6)'; g.stroke(); g.lineWidth = 17 * q; g.strokeStyle = '#ff9a1f'; g.stroke();
+    g.restore();
+  }
+  const FONT = '"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  function nameTag(x, z, text, col) {
+    const c = ground(x, z), s = 1 / cam.z, y = c[1] + 62 * sizeAt(c[2]) + 13 * s;
+    g.font = `800 ${14 * s}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(text).width + 14 * s; g.fillStyle = col; g.beginPath(); g.roundRect(c[0] - w / 2, y - 11 * s, w, 22 * s, 6 * s); g.fill();
+    g.lineWidth = 1.5 * s; g.strokeStyle = 'rgba(255,255,255,.85)'; g.stroke(); g.fillStyle = '#fff'; g.fillText(text, c[0], y + s);
+  }
+  // 아웃·세이프 글자: 그 베이스(공을 잡은 자리) 바로 옆에 (화면 좌표)
+  function verdict(b, t) {
+    const v = b && b.tag; if (!v) return;
+    const d = t - v.t; if (d < 0 || d > 1500) return;
+    const c = ground(v.x, v.z), W = K.W, H = K.H, n = Math.max(38, Math.min(76, W * 0.075)), k = d < 170 ? 2.1 - 1.1 * back(d / 170) : 1;
+    g.save(); g.font = `italic 900 ${n}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const w = g.measureText(v.text).width, X = cl(W / 2 + (c[0] - cam.x) * cam.z + 46 * cam.z, 14, W - w - 18), Y = cl(H / 2 + (c[1] - cam.y) * cam.z + n * 0.75, H * 0.3, H * 0.7);
+    g.globalAlpha = 1 - cl((d - 1250) / 250, 0, 1); g.translate(X + w / 2, Y); g.scale(k, k); g.rotate(-0.05); g.translate(-w / 2, 0);
+    const q = g.createLinearGradient(0, -n / 2, 0, n / 2), good = v.good; q.addColorStop(0, good ? '#fff7a8' : '#fff'); q.addColorStop(1, good ? '#ff9a1f' : '#5fc4ff');
+    g.lineWidth = n * 0.3; g.strokeStyle = '#fff'; g.strokeText(v.text, 0, 0); g.lineWidth = n * 0.2; g.strokeStyle = good ? '#8a2a00' : '#0b2f7a'; g.strokeText(v.text, 0, 0); g.fillStyle = q; g.fillText(v.text, 0, 0); g.restore();
+  }
   function drawField(t) {
     const W = K.W, H = K.H, b = S.ball && S.ball.mode === 'field' ? S.ball : null, [im, di, ri] = fieldArt();
     readPlay(b);
     // 아웃·세이프가 갈리는 순간에는 그 베이스를 크게 보여 줌
     const J = b && b.judge; tight = J ? ease(cl((t - J.at + 620) / 380, 0, 1)) * (1 - ease(cl((t - J.at - 900) / 400, 0, 1))) : 0;
-    let z = Math.max(W / FW, H / FH) * (1 + 0.42 * tight * cl(W / FW * 1.3, 0.35, 1)), m = 0;
+    let z = Math.max(W / FW, H / FH) * (1 + 0.6 * tight * cl(W / FW * 1.3, 0.35, 1)), m = 0;
     if (S.shakeUntil && t < S.shakeUntil) { m = (S.shakeUntil - t) / 900 * 16; z *= 1 + m / 300; }
     cam.z = z; look(b, t, W / z, H / z);
     g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x + (Math.random() - 0.5) * m * 0.5, -cam.y + (Math.random() - 0.5) * m * 0.5);
     g.drawImage(im, 0, 0, FW, FH); board();
     const all = [...fielders(di, t), ...runners(ri, t)].sort((p, q) => q.z - (q.near || 0) - p.z + (p.near || 0));
     all.forEach(p => shade(p.x, p.z, p.wide, 0.42 * (p.o.a == null ? 1 : p.o.a)));
+    const Q = catcherNow(b, t), qp = Q && all.find(p => p.who === Q.who); if (qp) ring(qp, t);
     if (b) b.segs.forEach((sg, i) => { if (!b.hr && !plan.get[i] || sg.bounce) { const c = ground(sg.to[0], sg.to[2]); puff(c[0], c[1], (t - sg.t0 - sg.dur) / 420, 9); } });       // 공이 떨어진 자리
     all.forEach(p => {
       if (p.o.run) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 330 + j / 3) % 1; g.fillStyle = `rgba(236,214,180,${0.5 * (1 - u)})`; g.beginPath(); g.arc(c[0] + d * (48 + u * 60) * q, c[1] - u * 16 * q, (7 + u * 13) * q, 0, 7); g.fill(); } }
@@ -606,9 +683,11 @@
       row(); const s0 = b.segs[0], v = cl((t - s0.t0) / 260, 0, 1) * (1 - cl((t - s0.t0 - s0.dur + 260) / 260, 0, 1));
       if (v > 0) { const p = ballAt(b, t), q = g.createRadialGradient(p[0], p[1], 40, p[0], p[1], 520); q.addColorStop(0, 'rgba(6,8,40,0)'); q.addColorStop(1, `rgba(6,8,40,${(b.super ? 0.44 : 0.34) * v})`); g.fillStyle = q; g.fillRect(-60, -60, FW + 120, FH + 120); }
     }
+    if (qp && POSN[Q.who.key]) nameTag(qp.x, qp.z, POSN[Q.who.key], 'rgba(190,84,0,.92)');
     if (b) fieldBalls(b, t);
     if (!big) row();
     g.restore();
+    verdict(b, t);
     if (b && b.hr && !b.boom && t > b.segs[0].t0 + b.segs[0].dur * 0.95) {           // 담장을 넘어감: 불꽃과 함성
       b.boom = true; K.fireworks(b.super ? 10 : 5); S.cheerUntil = t + (b.super ? 5000 : 3000);
       if (b.super) { S.shakeUntil = t + 900; K.crowd(3.5, 0.35); K.fanfare(); }
