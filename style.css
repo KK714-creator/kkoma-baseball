@@ -199,3 +199,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 
 .setMany{background:#fff6d6;border:2px solid #ffd23f;border-radius:14px;padding:12px 14px;margin:0 0 12px}.setMany p{margin:8px 0 0;font-size:15px;line-height:1.5;color:#3b3b3b}.setMany .many:empty{display:none}.setMany .many{font-weight:800}
 .setMany .fileBtn{display:inline-block;min-height:46px;line-height:30px}
+.songRow{margin-left:46px;background:#f8fafc}.songRow .setFields b{font-size:15px;overflow-wrap:anywhere}.songRow .setAudio{width:auto;grid-template-columns:auto auto}

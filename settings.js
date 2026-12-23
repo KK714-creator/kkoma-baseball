@@ -75,10 +75,33 @@ const SET = (function () {
     const b = [...KT_BENCH, ...KT_ROSTER].find(p => sq.includes(p.name)); if (b) return ['s_' + b.name, b.name];
     const w = WORDS.find(x => x[0].test(n)); return w ? [w[1], SITU[w[1]][1]] : null;
   }
+  async function allKeys() {
+    const d = await db(); if (!d) return [];
+    return new Promise(res => {
+      try {
+        const rq = d.transaction('audio').objectStore('audio').getAllKeys();
+        rq.onsuccess = () => res(rq.result.map(String)); rq.onerror = () => res([]);
+      } catch (e) { res([]); }
+    });
+  }
+  // 상황 하나에 여러 곡: c_any, c_any#1, c_any#2 …
+  const songNo = k => +(k.split('#')[1] || 0);
+  const songKeys = async key => (await allKeys()).filter(k => k === key || k.startsWith(key + '#')).sort((a, b) => songNo(a) - songNo(b));
+  // 상황은 곡을 더하고(같은 파일 이름이면 바꿈), 선수는 한 곡만
+  async function addSong(key, file) {
+    if (!SITU[key]) return putAudio(key, file);
+    const ks = await songKeys(key);
+    for (const k of ks) { const r = await getAudio(k); if (r && r.name === file.name) return putAudio(k, file); }
+    let i = 0; while (ks.includes(i ? key + '#' + i : key)) i++;
+    return putAudio(i ? key + '#' + i : key, file);
+  }
   async function addMany(files) {
-    const ok = [], no = [];
-    for (const f of files) { const m = matchKey(f.name); if (m && await putAudio(m[0], f)) ok.push(m[1]); else no.push(f.name.normalize('NFC')); }
-    return { ok, no };
+    const ok = [], no = [], bad = [];
+    for (const f of files) {
+      const m = matchKey(f.name);
+      if (!m) no.push(f.name.normalize('NFC')); else if (await addSong(m[0], f)) ok.push(m[1]); else bad.push(f.name.normalize('NFC'));
+    }
+    return { ok, no, bad };
   }
   // 상황별로 넣은 음악이 하나라도 있는지
   let has = false;
@@ -89,7 +112,12 @@ const SET = (function () {
   scan();
   // 타자 음악: 자리에 넣은 것 → 이름으로 넣은 것
   const batterURL = async b => (await audioURL(b.key)) || (await audioURL('s_' + b.name));
-  const situURL = async k => (await audioURL('c_' + k)) || (/^(hit|hr|win)$/.test(k) ? await audioURL('cheer') : null);
+  const lastSong = {};
+  async function pickSong(key) {      // 여러 곡이면 바로 앞에 나온 곡은 빼고 고름
+    const ks = await songKeys(key), L = ks.length > 1 ? ks.filter(k => k !== lastSong[key]) : ks;
+    return L.length ? audioURL(lastSong[key] = L[(Math.random() * L.length) | 0]) : null;
+  }
+  const situURL = async k => (await pickSong('c_' + k)) || (/^(hit|hr|win)$/.test(k) ? await audioURL('cheer') : null);
 
   // ---------- 설정 화면 ----------
   let el = null, preview = new Audio();
@@ -99,9 +127,9 @@ const SET = (function () {
     el.innerHTML = `
       <div class="setBox">
         <div class="setHead"><b>⚙️ KT 선수·음악 설정</b><button id="setClose" class="big small">완료</button></div>
-        <p class="setNote">이름·등번호·곡 제목을 고치고, 등장곡 음악 파일(mp3 등)을 넣으면 그 선수가 나올 때 재생돼요. 이 아이패드에만 저장됩니다.</p>
+        <p class="setNote">이름·등번호·곡 제목을 고치고, 등장곡 음악 파일(mp3 등)을 넣으면 그 선수가 나올 때 재생돼요. 지금 쓰는 기기의 이 브라우저에만 저장됩니다.</p>
         <div class="setMany"><label class="fileBtn">🎵 여러 곡 한꺼번에 넣기<input type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav"></label>
-          <p>파일 이름에 <b>선수 이름</b>이나 <b>안타, 풀카운트, 볼넷, 득점, 홈런, 공격, 승리</b>가 들어 있으면 알아서 자리를 찾아가요.</p><p class="many" role="status"></p></div>
+          <p>파일 이름에 <b>선수 이름</b>이나 <b>안타, 풀카운트, 볼넷, 득점, 홈런, 공격, 승리</b>가 들어 있으면 알아서 자리를 찾아가요. 상황에는 여러 곡을 넣을 수 있고, 번갈아 나와요.</p><p class="many" role="status"></p></div>
         <div id="setList"></div>
       </div>`;
     document.body.appendChild(el);
@@ -111,9 +139,36 @@ const SET = (function () {
       const fs = [...mi.files]; if (!fs.length) return;
       mo.textContent = '넣는 중이에요';
       const r = await addMany(fs); mi.value = '';
-      mo.textContent = (r.ok.length ? `${r.ok.length}곡 넣었어요: ${r.ok.join(', ')}` : '넣은 곡이 없어요') + (r.no.length ? ` / 자리를 못 찾은 파일: ${r.no.join(', ')}` : '');
+      mo.textContent = (r.ok.length ? `${r.ok.length}곡 넣었어요: ${r.ok.join(', ')}` : '넣은 곡이 없어요') + (r.no.length ? ` / 자리를 못 찾은 파일: ${r.no.join(', ')}` : '') + (r.bad.length ? ` / 저장하지 못한 파일: ${r.bad.join(', ')}` : '');
       fill();
     };
+  }
+  // 넣은 곡 한 줄 (상황별 곡, 대타 선수 곡)
+  function songRow(key, title) {
+    const d = document.createElement('div'); d.className = 'setRow songRow';
+    d.innerHTML = '<div class="setFields"><b></b></div><div class="setAudio"><button class="play" aria-label="미리듣기">▶</button><button class="del" aria-label="지우기">✕</button></div>';
+    d.querySelector('b').textContent = title;
+    d.querySelector('.play').onclick = () => listen(key);
+    d.querySelector('.del').onclick = async () => { await delAudio(key); d.remove(); };
+    return d;
+  }
+  function songList(key) {
+    const d = document.createElement('div');
+    songKeys(key).then(async ks => { for (const k of ks) { const r = await getAudio(k); d.appendChild(songRow(k, '🎵 ' + String((r && r.name) || '저장된 곡').normalize('NFC'))); } });
+    return d;
+  }
+  function benchList() {
+    const d = document.createElement('div');
+    allKeys().then(ks => ks.filter(k => k.startsWith('s_')).forEach(k => d.appendChild(songRow(k, '대타 ' + k.slice(2)))));
+    return d;
+  }
+  let listenT = 0, listening = null;
+  async function listen(key) {
+    clearTimeout(listenT);
+    if (!preview.paused) { preview.pause(); if (listening === key) return; }
+    const u = await audioURL(key); if (!u) return;
+    listening = key; preview.src = u; preview.currentTime = 0; preview.play().catch(() => {});
+    listenT = setTimeout(() => preview.pause(), 10000);
   }
   function row(i, p, label) {
     const key = typeof i === 'string' ? i : 'kt' + i;
@@ -140,18 +195,20 @@ const SET = (function () {
     d.appendChild(right);
     const fname = right.querySelector('.fname');
     getAudio(key).then(r => { if (r) fname.textContent = r.name || '저장됨'; });
+    if (SITU[key]) {                  // 상황: 곡을 계속 더할 수 있고, 넣은 곡은 바로 아래에 한 줄씩
+      right.querySelector('.play').remove(); right.querySelector('.del').remove(); fname.remove();
+      const inp = right.querySelector('input'); inp.multiple = true;
+      right.querySelector('label').firstChild.textContent = '🎵 곡 더하기';
+      inp.onchange = async () => { for (const f of [...inp.files]) await addSong(key, f); fill(); };
+      return d;
+    }
     right.querySelector('input').onchange = async e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       fname.textContent = '저장 중…';
       const ok = await putAudio(key, f);
       fname.textContent = ok ? f.name : '저장 실패';
     };
-    right.querySelector('.play').onclick = async () => {
-      if (!preview.paused) { preview.pause(); return; }
-      const u = await audioURL(key); if (!u) return;
-      preview.src = u; preview.currentTime = 0; preview.play().catch(() => {});
-      setTimeout(() => preview.pause(), 10000);
-    };
+    right.querySelector('.play').onclick = () => listen(key);
     right.querySelector('.del').onclick = async () => { await delAudio(key); fname.textContent = '없음'; };
     return d;
   }
@@ -165,7 +222,8 @@ const SET = (function () {
     load();
     const list = el.querySelector('#setList'); list.innerHTML = '';
     roster.forEach((p, i) => list.appendChild(row(i, p, i < 9 ? `${i + 1}번` : '투수')));
-    Object.keys(SITU).forEach(k => list.appendChild(row(k)));
+    list.appendChild(benchList());
+    Object.keys(SITU).forEach(k => { list.appendChild(row(k)); list.appendChild(songList(k)); });
     list.appendChild(row('cheer'));
     list.appendChild(row('v_strike'));
     list.appendChild(row('v_k'));
