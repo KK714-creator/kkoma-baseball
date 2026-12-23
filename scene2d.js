@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224a';
+  const BW = 1671, BH = 941, V = '?v=1224b';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -464,6 +464,7 @@
   }
 
   // 이 타구를 누가 받고 누가 던지는지 한 번만 정리
+  const SIDE = [-4.5, 0.9];                            // 아웃·세이프를 가리는 베이스에서는 받는 수비수가 베이스 왼쪽에 비켜서서, 달려온 주자에 가리지 않게
   let plan = { of: null, get: [] };
   function readPlay(b) {
     if (plan.of === b) return plan;
@@ -473,7 +474,8 @@
       if (b.hr || (nx && nx.t0 - te < 20)) return;       // 홈런이거나, 떨어져서 계속 굴러가는 공
       let who = null, best = 6;
       S.fielders.forEach(f => { const e = f.to || f.pos, d = Math.hypot(e[0] - sg.to[0], e[1] - sg.to[2]); if (d < best) { best = d; who = f; } });
-      if (who) plan.get[i] = { who, te, pose: !sg.bounce && sg.to[1] > 1 ? 'up' : 'ready', at: who.to || who.pos, thr: nx ? nx.t0 : 0, dir: nx && ground(nx.to[0], nx.to[2])[0] > ground(sg.to[0], sg.to[2])[0] };
+      const side = !!(who && who.to && b.judge && !nx), e = who && (who.to || who.pos);
+      if (who) plan.get[i] = { who, te, side, pose: !sg.bounce && sg.to[1] > 1 ? 'up' : 'ready', at: side ? [e[0] + SIDE[0], e[1] + SIDE[1]] : e, thr: nx ? nx.t0 : 0, dir: nx && ground(nx.to[0], nx.to[2])[0] > ground(sg.to[0], sg.to[2])[0] };
     });
     return plan;
   }
@@ -487,7 +489,7 @@
     const c = ground(x, z), lift = u => u * 0.89;
     let X = c[0], Y = c[1] - y * lift(c[2]), r = Math.max(4 / cam.z, 11 * Math.pow(c[2] / 18, 0.75) * (1 + y / 75));
     const e = ground(sg.to[0], sg.to[2]), a = ground(sg.from[0], sg.from[2]);
-    if (got) { const p = ptOf(got.pose, got.at[0], got.at[1]), k = s * s; X += (p[0] - e[0]) * k; Y += (p[1] - e[1] + sg.to[1] * lift(e[2])) * k; r *= 1 - 0.15 * k; }
+    if (got) { const p = ptOf(got.pose, got.at[0], got.at[1], got.side), k = s * s; X += (p[0] - e[0]) * k; Y += (p[1] - e[1] + sg.to[1] * lift(e[2])) * k; r *= 1 - 0.15 * k; }
     if (b.hr) { const k = s * s; Y -= (b.super ? 175 : 34) * k; r *= 1 - (b.super ? 0.55 : 0.1) * k; }       // 관중석으로, 슈퍼 홈런은 경기장 밖 하늘로
     if (from) { const p = ptOf('throw', from.at[0], from.at[1], from.dir), k = (1 - s) * (1 - s); X += (p[0] - a[0]) * k; Y += (p[1] - a[1] + sg.from[1] * lift(a[2])) * k; }
     else if (i === 0 && sg.from[2] < 0) { const p = ptOf('catch', ...CATCH), k = (1 - s) * (1 - s); X += (p[0] - a[0]) * k; Y += (p[1] - a[1] + sg.from[1] * lift(a[2])) * k; }       // 포수가 던짐 (도루)
@@ -499,23 +501,24 @@
   function fielders(im, t) {
     const out = [];
     S.fielders.forEach((f, i) => {
-      let k = 'ready', o = { sy: 1 + 0.013 * Math.sin(t / 250 + i * 1.7) };
+      let k = 'ready', o = { sy: 1 + 0.013 * Math.sin(t / 250 + i * 1.7) }, sx = 0, sz = 0;
       if (f.to) {
         const u = cl((t - f.t0) / Math.max(1, f.t1 - f.t0), 0, 1);
         f.pos = [lp(f.from[0], f.to[0], u), lp(f.from[1], f.to[1], u)];
+        if (plan.get.some(q => q.side && q.who === f)) { sx = SIDE[0] * u; sz = SIDE[1] * u; }
         if (u > 0 && u < 1) {
           const n = Math.floor(t / 125 + i) % 2; k = n ? 'run2' : 'run1';
-          o = { up: Math.abs(Math.sin((t / 125 + i) * Math.PI)) * 12, flip: ground(f.to[0], f.to[1])[0] < ground(f.from[0], f.from[1])[0], run: true };
+          o = { up: Math.abs(Math.sin((t / 125 + i) * Math.PI)) * 12, flip: ground(f.to[0] + (u && sx / u), f.to[1] + (u && sz / u))[0] < ground(f.from[0], f.from[1])[0], run: true };
         }
       }
       plan.get.forEach(q => {
         if (q.who !== f) return;
         if (q.thr && t > q.thr - 130 && t < q.thr + 480) { k = 'throw'; o = { flip: q.dir }; }
         else if (t > q.te - (q.pose === 'up' ? 200 : 60) && (!q.thr || t < q.thr)) {
-          k = q.pose; const d = t - q.te; o = { sy: d > 0 && d < 260 ? 1 - 0.07 * Math.sin(d / 260 * Math.PI) : 1 };        // 공을 받는 순간 살짝 눌림
+          k = q.pose; const d = t - q.te; o = { flip: q.side, sy: d > 0 && d < 260 ? 1 - 0.07 * Math.sin(d / 260 * Math.PI) : 1 };        // 공을 받는 순간 살짝 눌림
         }
       });
-      out.push({ im, k, x: f.pos[0], z: f.pos[1], o, wide: k === 'ready' || k === 'up' ? 62 : 70 });
+      out.push({ im, k, x: f.pos[0] + sx, z: f.pos[1] + sz, o, wide: k === 'ready' || k === 'up' ? 62 : 70 });
     });
     out.push({ im, k: 'ready', x: 0, z: 18.4, o: { sy: 1 + 0.013 * Math.sin(t / 270) }, wide: 62 });      // 투수
     const b = plan.of, d = b && b.segs[0].from[2] < 0 ? t - b.segs[0].t0 : -1, hop = d > -160 && d < 260 && d !== -1 ? Math.sin((d + 160) / 420 * Math.PI) : 0;       // 도루: 벌떡 일어나며 던짐
@@ -571,7 +574,7 @@
       const L = b.segs[b.segs.length - 1], over = t > L.t0 + L.dur + (b.hr ? 500 : 350);
       if (over) for (const r of S.runners) if (r.to > r.from && t < r.t0 + r.per * (r.to - r.from) + 300) { const p = baseAt(r.from + (r.to - r.from) * cl((t - r.t0) / (r.per * (r.to - r.from)), 0, 1)), c = ground(p[0], p[1]); f = [c[0], c[1] - 50]; }
       if (!f && !(over && b.hr)) f = ballAt(b, t);
-      if (tight > 0) { const c = ground(b.judge.x, b.judge.z); f = [lp(f ? f[0] : c[0], c[0], tight), lp(f ? f[1] : c[1], c[1] - 34, tight)]; }
+      if (tight > 0) { const c = ground(b.judge.x + SIDE[0] * 0.4, b.judge.z); f = [lp(f ? f[0] : c[0], c[0], tight), lp(f ? f[1] : c[1], c[1] - 34, tight)]; }
     }
     const gain = tight > 0 ? 1 : cl(1.25 - vw / FW * 0.65, 0.6, 1), snap = t - cam.t > 400 || t < cam.t;       // 화면이 좁을수록 바짝 따라감
     if (snap) { cam.x = 672; cam.y = 440; }
