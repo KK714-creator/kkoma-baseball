@@ -243,7 +243,7 @@
     const res = { k: 'bunt', t: Math.random() < d.buntHit ? 'single' : 'sac' };
     K.call(true, 'bunt1');
     S.ball = { mode: 'launch', t0: now(), from: b.to, spray: 0, up: -0.6 };
-    setTimeout(() => playInField(res, Math.random() < 0.5 ? -0.75 : 0.75), 300);
+    setTimeout(() => playInField(res, Math.random() < 0.5 ? -0.75 : 0.75), K.art2d && K.art2d.ready ? 620 : 300);
   }
 
   // ---------- 도루 ----------

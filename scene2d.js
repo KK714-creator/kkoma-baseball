@@ -1,9 +1,9 @@
 // ===== 2D 타석 화면 (KT가 칠 때) =====
-// 그림은 모두 1671x941 크기의 한 장면 좌표를 써요. 그림이 없거나 번트일 때는 3D 화면이 대신 나와요.
+// 그림은 모두 1671x941 크기의 한 장면 좌표를 써요. 그림이 아직 없을 때는 3D 화면이 대신 나와요.
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1223c';
+  const BW = 1671, BH = 941, V = '?v=1223d';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -23,7 +23,9 @@
     turn3: ['bat_turn3', 235, 27, 426, 903],
     turn4: ['bat_turn4', 247, 28, 425, 901],
     finish_body: ['bat_finish_body', 255, 29, 435, 900],
-    finish_arm: ['bat_finish_arm', 11, 209, 338, 223]
+    finish_arm: ['bat_finish_arm', 11, 209, 338, 223],
+    bunt_body: ['bat_bunt_body', 195, 92, 475, 813],
+    bunt_arm: ['bat_bunt_arm', 507, 350, 514, 204]
   };
   const ZN = { x: 945, y: 530, w: 118, h: 138 };       // 스트라이크 존: 가운데와 반쪽 크기
   const HITP = [1000, 540], REL = [896, 312];          // 방망이에 맞는 곳, 투수가 공을 놓는 곳
@@ -102,14 +104,19 @@
     const p = flight(b, k); p[3] = cl((1.25 - k) / 0.15, 0, 1);
     drawBall(p, i => k - i * 0.028 > 0 && k < 1.1 ? flight(b, k - i * 0.028) : null);
   }
+  const contact = () => S.batterPose === 'bunt' && bunt.hit ? bunt.hit : HITP;     // 공이 방망이에 맞은 자리
   function launched(b, t) {
+    const HITP = contact();
     const e = Math.max(0, t - b.t0 - FREEZE);
     const f = b.mode === 'foulpop'
       ? k => [HITP[0] + b.dir * 760 * k, HITP[1] - 1150 * k + 260 * k * k, lp(43, 70, k)]
+      : S.batterPose === 'bunt'                         // 번트: 톡 떨어져서 투수 앞으로 데굴데굴
+        ? k => [HITP[0] + b.dir2 * 70 * k, k < 0.3 ? lp(HITP[1], 800, Math.pow(k / 0.3, 1.6)) : 800 - 210 * Math.sin((k - 0.3) / 0.7 * 1.5) - Math.abs(Math.sin((k - 0.3) * 11)) * 40 * (1 - k), lp(40, 17, k)]
       : b.up < 0
         ? k => [lp(HITP[0], 915 + b.spray * 560, k), k < 0.3 ? lp(HITP[1], 690, k / 0.3) : lp(690, 500, (k - 0.3) / 0.7) - Math.abs(Math.sin((k - 0.3) * 9)) * 34 * (1 - k), lp(43, 7, Math.sqrt(k))]
         : k => [lp(HITP[0], 930 + b.spray * 620, k), HITP[1] - 640 * Math.sin(k * 1.6), lp(43, 6, Math.sqrt(k))];
-    const k = e / (b.mode === 'foulpop' ? 520 : 480);
+    if (b.dir2 == null) b.dir2 = Math.random() * 2 - 1;
+    const k = e / (b.mode === 'foulpop' ? 520 : S.batterPose === 'bunt' ? 760 : 480);
     if (k >= 1) return;                                 // 멀리 날아가 보이지 않음
     drawBall(f(k), i => k - i * 0.035 > 0 ? f(k - i * 0.035) : null, b.mode === 'launch' && S.superHR && t - S.superHR < 900);
   }
@@ -184,7 +191,44 @@
     }
     put(TURN[n]); g.restore();
   }
+  // 번트: 무릎을 굽히고 팔을 돌려서 방망이를 공이 오는 높이에 맞춰요
+  const BP = [586, 509], BH1 = [735, 433], BH2 = [999, 384], BF = [519, 902], BREST = [5, 0.975, 0];
+  const bunt = { cur: BREST.slice(), last: 0, from: 0, hit: null, aim: null, on: false };
+  const buntPt = (p, [deg, q, l]) => {                  // 방망이 위의 점이 자세에 따라 옮겨 간 자리
+    const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), x = BP[0] + (p[0] - BP[0]) * c - (p[1] - BP[1]) * n, y = BP[1] + (p[0] - BP[0]) * n + (p[1] - BP[1]) * c;
+    return [x - l * (y - BF[1]), BF[1] + (y - BF[1]) * q];
+  };
+  function buntAim(b) {                                 // 공 살짝 위에 방망이가 오도록 각도 찾기
+    const to = target(b), y = to[1] - 24, low = cl((y - 400) / 230, 0, 1), q = 1 - 0.1 * low, l = 0.075 * cl((to[0] - 930) / 100, 0, 1);
+    let a = -8, z = 34;
+    for (let i = 0; i < 12; i++) {
+      const m = (a + z) / 2, p1 = buntPt(BH1, [m, q, l]), p2 = buntPt(BH2, [m, q, l]);
+      if (lp(p1[1], p2[1], cl((to[0] - p1[0]) / (p2[0] - p1[0]), 0, 1)) < y) a = m; else z = m;
+    }
+    return [a, q, l];
+  }
+  function bunting(b, t) {
+    const pitch = b && b.mode === 'pitch', out = b && (b.mode === 'launch' || b.mode === 'foulpop');
+    if (!bunt.on) { bunt.on = true; bunt.from = t - S.buntT0 < 250 ? S.buntT0 : 0; bunt.cur = BREST.slice(); bunt.aim = null; }
+    let want = BREST;
+    if (pitch) {
+      const k = (t - b.t0) / b.dur;
+      if (bunt.of !== b) { bunt.of = b; bunt.aim = buntAim(b); const to = target(b); bunt.hit = [to[0], to[1] - 4]; }
+      if (k > 0.3 && k < 1.3) want = bunt.aim;
+    } else if (out && bunt.aim) { const d = t - b.t0; want = bunt.aim.slice(); want[0] -= 7 * Math.sin(cl(d / 260, 0, 1) * Math.PI); }     // 맞고 살짝 밀림
+    const e = 1 - Math.exp(-cl(t - bunt.last, 0, 60) / (out ? 25 : 85)); bunt.last = t;
+    bunt.cur = bunt.cur.map((v, i) => v + (want[i] - v) * e);
+    let u = bunt.from ? cl((t - bunt.from) / 190, 0, 1) : 1;
+    if (u < 0.5) return standing(b, t, liftAt(b, t), 30 * ease(u * 2), 0.02 * u);         // 방망이를 앞으로 눕히기 시작
+    u = (u - 0.5) * 2;
+    const [deg, q, l] = bunt.cur, w = Math.sin(t / 330) * 0.004;
+    g.save(); g.translate(BF[0], BF[1]); g.transform(1, 0, -l, q + w + 0.05 * (1 - ease(u)), 0, 0); g.translate(-BF[0], -BF[1]);
+    g.save(); g.translate(BP[0], BP[1]); g.rotate((deg - 34 * (1 - ease(u))) * D2R); g.translate(-BP[0], -BP[1]); put('bunt_arm'); g.restore();
+    put('bunt_body'); g.restore();
+  }
   function batter(b, t) {
+    if (S.batterPose === 'bunt') { track.swing = false; track.seen = t; return bunting(b, t); }
+    bunt.on = false;
     const sw = S.batterPose === 'swing', fresh = t - track.seen < 200;
     if (track.swing && !sw) track.back = fresh ? t : 0;       // 휘두른 뒤 다시 준비 자세로 부드럽게
     track.swing = sw; track.seen = t;
@@ -213,8 +257,8 @@
   }
   function sparks(b, t) {
     if (b && (b.mode === 'launch' || b.mode === 'foulpop') && sparkFor !== b) {
-      sparkFor = b; const n = S.superHR && t - S.superHR < 300 ? 60 : b.mode === 'foulpop' ? 12 : 28;
-      for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 0.25 + Math.random() * 0.8; parts.push([HITP[0], HITP[1], Math.cos(a) * v, Math.sin(a) * v, 1]); }
+      sparkFor = b; const n = S.batterPose === 'bunt' ? 9 : S.superHR && t - S.superHR < 300 ? 60 : b.mode === 'foulpop' ? 12 : 28;
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 0.25 + Math.random() * 0.8; parts.push([...contact(), Math.cos(a) * v, Math.sin(a) * v, 1]); }
     }
     const dt = Math.min(50, Math.max(0, t - lastT)); lastT = t;
     parts = parts.filter(p => { p[0] += p[2] * dt; p[1] += p[3] * dt; p[4] -= dt / 420; return p[4] > 0; });
@@ -265,5 +309,5 @@
     sparks(b, t);
     g.restore();
   }
-  K.art2d = { draw, get ready() { return left === 0; }, usable: view => left === 0 && !!pitcherArt() && view === 'bat' && S.batterPose !== 'bunt', HITP, ZN, preload: pitcherArt };
+  K.art2d = { draw, get ready() { return left === 0; }, usable: view => left === 0 && !!pitcherArt() && view === 'bat', HITP, ZN, preload: pitcherArt };
 })();
