@@ -322,13 +322,14 @@
   function diff() { return DIFF; }
   function setDiff(d) { DIFF = d; try { localStorage.setItem('kidball.diff', d); } catch (e) {} }
   function pop(text, cls) {
-    const el = $('pop');
+    const el = $('pop'), f = window.__mood && window.__mood(text, cls, G && G.top); if (f && /홈런/.test(text)) text = text.replace(/^⚡ /, '');
     el.className = ''; void el.offsetWidth;
     el.textContent = text; el.className = 'on ' + (cls || '');
     if (/\bhr\b/.test(cls || '')) {                   // 홈런은 글자가 하나씩 튀어나와요
       el.textContent = '';
       [...text].forEach((c, i) => { const s = document.createElement('span'); s.textContent = c === ' ' ? '\u00a0' : c; s.style.animationDelay = i * 0.09 + 's'; el.appendChild(s); });
     }
+    if (f) el.prepend(f);         // 표정 얼굴
   }
   // 큰 점수판: 전 점수를 보여 주고, 숫자가 뒤집히며 새 점수로
   function scoreUp(sd, was, now, other) {

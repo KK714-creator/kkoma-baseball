@@ -349,7 +349,7 @@
       K.call(true, res.super ? 'superhit' : hr ? ['big1', 'big2'] : ['hit1', 'hit2', 'hit3', 'hit4']);
     };
     if (hold) setTimeout(go, hold); else go();
-    setTimeout(() => playInField(res, spray), flat ? (hold ? 880 + hold : S.batterPose === 'bunt' ? 620 : 800) : 380);   // 2D 타석에서는 마무리 자세까지 보여 줌
+    setTimeout(() => playInField(res, spray), flat ? (hold ? 880 + hold : S.batterPose === 'bunt' ? 620 : 800) : !K.G.top && K.art2d && K.art2d.usable('pitch') ? 560 : 380);   // 2D 타석에서는 마무리 자세까지 보여 줌
   }
 
   // ---------- 타구 → 수비 화면 ----------

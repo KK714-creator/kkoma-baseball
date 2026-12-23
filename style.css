@@ -286,3 +286,40 @@ body.endView #cheerTV{top:calc(env(safe-area-inset-top) + 76px)}
 @media (min-width:561px) and (min-height:561px){body.art2d.tvOn #runs{right:276px}}
 @media (max-width:560px){#runs{top:300px}body.tvOn #runs{top:calc(env(safe-area-inset-top) + 380px)}}
 @media (max-height:560px) and (min-width:561px){#runs{top:150px}body.tvOn #runs{left:276px}}
+
+/* ---------- 받은 그림: 버튼 아이콘(art/icons), 표정(art/mood), 시작·결과 화면 ---------- */
+.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224e) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
+#swingBtn .ic,#throwBtn .ic{width:1.5em;height:1.5em;margin:-.1em 0 -.12em}
+.subBtn .ic{width:1.42em;height:1.42em;margin:-.12em 0 -.14em}
+#muteBtn .ic,#fsBtn2 .ic{width:34px;height:34px;margin:0;display:block}
+#muteBtn,#fsBtn2{display:grid;place-items:center;padding:0}
+.setAudio .ic,.setOrd .ic{margin:0}
+#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224e) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes moodIn{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
+body.flat #start{background:linear-gradient(rgba(5,20,50,.02),rgba(5,20,50,.16) 45%,rgba(5,20,50,.34))}
+body.flat #result{background:none}
+body.flat #resScore,body.flat #resSub{text-shadow:0 2px 0 #0a2a68,0 0 10px rgba(5,20,60,.9),0 0 4px rgba(5,20,60,.9)}
+body.flat .vsTeam b,body.flat .logo em{text-shadow:0 2px 3px rgba(5,20,60,.9),0 0 8px rgba(5,20,60,.7)}
+body.flat #resSub{font-weight:800}
+#resSub{text-align:center;word-break:keep-all;padding:0 14px}
+@media (max-width:560px){#sideBtns .pill{padding:10px 12px}#game.aimView #sideBtns .pill{padding:8px 10px;font-size:15px}}
+/* 휴대폰 가로로 던질 때: 안내 글과 해설은 투수 쪽 왼쪽으로 비켜서 타자와 던질 곳이 보이게 */
+@media (max-height:560px) and (min-width:561px){
+#game.aimView #hint{left:calc(env(safe-area-inset-left) + 10px);transform:none;bottom:calc(env(safe-area-inset-bottom) + 72px);max-width:calc(100% - 400px);font-size:15px;padding:6px 12px}
+#game.aimView #cmt,#game.aimView #cmt.on{left:calc(env(safe-area-inset-left) + 10px);transform:none;top:calc(env(safe-area-inset-top) + 84px);max-width:calc(100% - 400px)}
+#game.aimView:has(#camBox.on) #hint{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 224px);max-width:calc(100% - 24px)}
+#game.aimView:has(#camBox.on) #cmt,#game.aimView:has(#camBox.on) #cmt.on{left:50%;transform:translateX(-50%)}
+#banner.on~#pitchUI,#banner.on~#sideBtns{opacity:0;pointer-events:none}
+body.tvOn #pop{top:142px}
+}
+/* 작은 휴대폰: 시작 화면이 한 화면에 다 들어가고, 결과 버튼이 한 줄에 */
+@media (max-width:374px){#result .row{flex-wrap:nowrap;gap:10px}#result .big{padding:12px 20px;font-size:20px;white-space:nowrap}}
+@media (max-width:560px) and (max-height:700px){#start .big.small{font-size:15px;padding:6px 9px;min-height:46px;white-space:nowrap}#start .startRow{gap:8px 6px}}
+@media (max-height:560px) and (min-width:561px){
+#start{gap:6px}
+#start .big.small{font-size:14px;padding:6px 9px;min-height:44px;white-space:nowrap}
+#start .startRow{gap:6px;flex-wrap:nowrap}
+#start .diff{flex:none;padding:3px;gap:2px}
+#start .diff button{padding:8px 7px;font-size:15px;min-height:44px;min-width:44px;white-space:nowrap}
+#start #startBtn{padding:8px 14px;font-size:18px;min-height:52px;white-space:nowrap}
+}

@@ -1,9 +1,9 @@
-// ===== 2D 화면: 타석(KT가 칠 때), 타구·수비, 타자 등장 =====
+// ===== 2D 화면: 타석(KT가 칠 때), 타구·수비, 타자 등장 (던지기·시작·결과 화면은 scene2b.js) =====
 // 타석 그림은 모두 1671x941 크기의 한 장면 좌표를 써요. 그림이 아직 없을 때는 3D 화면이 대신 나와요.
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224d';
+  const BW = 1671, BH = 941, V = '?v=1224e';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -33,9 +33,47 @@
     im.src = 'art/' + ART[k][0] + '.webp' + V;
   });
 
+  // ---------- 나눠 쓰는 그림 (처음 쓸 때 한 번만 불러옴) ----------
+  const SH = {};
+  function sheet(path) {
+    if (!SH[path]) { const s = SH[path] = {}; const im = new Image(); im.onload = () => { s.im = im; }; im.onerror = () => setTimeout(() => { delete SH[path]; }, 4000); im.src = `art/${path}.webp${V}`; }
+    return SH[path].im || null;
+  }
+  const oppIdx = () => Math.max(0, TEAMS.findIndex(x => K.OPP && x.name === K.OPP.name));
+  // 얼굴 아홉 가지: 모자·헬멧은 그대로 두고 얼굴만 갈아 끼워요. 0 = 원래 얼굴, 5 = 갈색 피부(손과 팔은 skin 그림을 겹침)
+  const FACE = {}, FC = 341, FR = [140, 195, 209];      // 판 한 칸의 폭, 얼굴이 있는 줄의 시작과 높이, 얼굴 가운데 줄
+  function faceOf(p) {                                  // 선수마다 정해진 얼굴
+    const m = /^(kt|op)(\d)$/.exec((p && p.key) || ''); if (m) return (+m[2] + (m[1] === 'kt' ? 0 : oppIdx())) % 9;
+    let h = 7; for (const c of String((p && p.name) || '')) h = (h * 31 + c.charCodeAt(0)) % 9973; return h % 9;
+  }
+  function face(cap, i, s, x, y, rot) {                 // x, y = 얼굴 가운데가 놓일 자리, s = 크기
+    if (!i) return; const im = sheet(cap ? 'face_c' : 'face_h'); if (!im) return;
+    const key = (cap ? 'c' : 'h') + i + '_' + s; let c = FACE[key];
+    if (!c) {                                           // 작게 쓸 얼굴은 미리 곱게 줄여 둠 (반씩 여러 번)
+      let w = FC, h = FR[1], src = im, sx = i * FC;
+      do { const nw = Math.max(Math.round(FC * s), Math.ceil(w / 2)), nh = Math.max(Math.round(FR[1] * s), Math.ceil(h / 2)), n = document.createElement('canvas'); n.width = nw; n.height = nh; const q = n.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(src, sx, 0, w, h, 0, 0, nw, nh); src = n; sx = 0; w = nw; h = nh; } while (w > Math.round(FC * s));
+      c = FACE[key] = src;
+    }
+    g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.drawImage(c, -FC / 2 * s, (FR[0] - FR[2]) * s, FC * s, FR[1] * s); g.restore();
+  }
+  // 특수 효과 그림: 이름 → [가운데 x, y, 반쪽 폭, 반쪽 높이]
+  const FX = { hit: [199, 211, 144, 144], bang: [517, 205, 76, 132], fire: [931, 211, 0, 0], gold: [1254, 211, 0, 0], ring: [199, 551, 138, 138], burst: [512, 552, 150, 158], dust: [830, 556, 140, 122], work: [1146, 554, 142, 142] };
+  function fx(n, x, y, r, al, rot, add, ky) {           // r = 반쪽 폭
+    const im = sheet('fx'), q = FX[n]; if (!im) return false; if (!(al > 0) || !(r > 0)) return true;
+    g.save(); g.globalAlpha = Math.min(1, al); if (add) g.globalCompositeOperation = 'lighter'; g.translate(x, y); if (ky) g.scale(1, ky); if (rot) g.rotate(rot);
+    const k = r / q[2]; g.drawImage(im, q[0] - q[2], q[1] - q[3], q[2] * 2, q[3] * 2, -r, -q[3] * k, r * 2, q[3] * 2 * k); g.restore(); return true;
+  }
+  function flame(gold, x, y, r, dx, dy, al, long) {     // 공 뒤의 불꽃: r = 공 반지름, (dx, dy) = 날아가는 쪽
+    const im = sheet('fx'), q = FX[gold ? 'gold' : 'fire']; if (!im || !(al > 0)) return;
+    const k = r / 21; g.save(); g.globalAlpha = Math.min(1, al); g.globalCompositeOperation = 'lighter'; g.translate(x, y); g.rotate(Math.atan2(dy, dx)); g.scale(k * (long || 1), k);
+    g.drawImage(im, q[0] - 266, q[1] - 90, 336, 180, -266, -90, 336, 180); g.restore();
+  }
+
   // ---------- 투수 (상대 팀마다 색이 다른 그림 세 장) ----------
   // 세 장은 같은 크기·같은 자리로 잘라서 발 위치가 이어져요. 발 가운데 = 그림의 (190, 416)
   const PK = ['set', 'lift', 'throw'], PIT = {}, PS = 0.5, MOUND = [945, 478];
+  const PF = { set: [0.67, 187.5, 138, 0], lift: [0.67, 185.5, 140, 0], throw: [0.56, 225, 154.7, 0.12] };       // 그림마다 얼굴이 놓일 자리 [크기, x, y, 기울기]
+  const pitFace = () => (oppIdx() * 2 + 1) % 9;
   function pitcherArt() {
     const i = Math.max(0, TEAMS.findIndex(x => K.OPP && x.name === K.OPP.name));
     if (!PIT[i]) {
@@ -46,10 +84,12 @@
   }
   function pitcher(t) {
     const p = pitcherArt(); if (!p) return;
-    const e = S.pitcherPose === 'pitch' ? t - S.pitcherT0 : -1, one = (k, al, dx, dy, rot, z) => {
+    const F = pitFace(), e = S.pitcherPose === 'pitch' ? t - S.pitcherT0 : -1, one = (k, al, dx, dy, rot, z) => {
       if (al <= 0) return;
       g.save(); g.globalAlpha = al; g.translate(MOUND[0] + (dx || 0), MOUND[1] + (dy || 0)); g.rotate(rot || 0); g.scale(PS * (z || 1), PS * (z || 1));
-      g.drawImage(p[k], -190, -416); g.restore();
+      g.drawImage(p[k], -190, -416);
+      if (F === 5) { const s = sheet('pitcher/skin_' + k); if (s) g.drawImage(s, -190, -416); }
+      const q = PF[k]; face(1, F, q[0], q[1] - 190, q[2] - 416, q[3]); g.restore();
     };
     const mix = (a, b, u, A, B) => { one(a, Math.min(1, 2 - 2 * u), ...(A || [])); one(b, Math.min(1, 2 * u), ...(B || [])); };
     if (e < 0) return one('set', 1, 0, Math.sin(t / 330) * 0.8);
@@ -57,8 +97,8 @@
     if (e < 250) return mix('set', 'lift', (e - 170) / 80);                                // 다리를 들고
     if (e < 660) return one('lift', 1, -5 * Math.sin((e - 250) / 410 * Math.PI / 2), 0, -0.05 * (e - 250) / 410);   // 뒤로 힘을 모은 뒤
     if (e < 740) { const u = (e - 660) / 80; return mix('lift', 'throw', u, [-5 + 12 * u, 0, -0.05 + 0.1 * u], [0, 4 * u, -0.06 * (1 - u), 1 + 0.06 * u]); }   // 던져요
-    if (e < 1500) return one('throw', 1, 0, 4, 0.03 * cl((e - 740) / 200, 0, 1), 1.06);
-    if (e < 1680) return mix('throw', 'set', (e - 1500) / 180, [0, 4, 0.03, 1.06]);
+    if (e < 1560) return one('throw', 1, 0, 4, 0.03 * cl((e - 740) / 200, 0, 1), 1.06);
+    if (e < 1650) return mix('throw', 'set', (e - 1560) / 90, [0, 4, 0.03, 1.06]);
     one('set', 1, 0, Math.sin(t / 330) * 0.8);
   }
 
@@ -229,7 +269,7 @@
     }
     // 맞은 뒤: 팔은 투수 쪽으로 돌아서 왼쪽 어깨 위로 넘어가고, 몸도 돌아요
     const f = s - CONTACT, hold = 1 - ease(cl((f - 10) / 60, 0, 1));
-    if (f < 110) smear(0.3, lp(0.2, -2.9, f / 110), 0.65 * (1 - f / 110));                  // 몸 뒤(먼 쪽)로 지나가는 자국
+    if (f > 6 && f < 110) smear(0.3, lp(0.2, -2.9, f / 110), 0.65 * (1 - f / 110));                  // 몸 뒤(먼 쪽)로 지나가는 자국
     g.save();
     if (f < 66) {
       const d = SA.deg * hold - 96 * Math.pow(f / 66, 1.5);
@@ -302,7 +342,7 @@
     g.fillStyle = q; g.fillRect(-100, -70, 1210, 1130);
     g.save(); g.translate(490, 893); g.scale(1, 0.26);       // 발밑에서 도는 파란 빛 고리
     const w = g.createRadialGradient(0, 0, 60, 0, 0, 400); w.addColorStop(0, 'rgba(60,190,255,.9)'); w.addColorStop(0.7, 'rgba(20,110,255,.7)'); w.addColorStop(1, 'rgba(40,130,255,0)'); g.fillStyle = w; g.beginPath(); g.arc(0, 0, 400, 0, 7); g.fill();
-    for (const [r, n, v, lw] of [[330, 3, 1, 26], [245, 5, -1.6, 18]]) for (let i = 0; i < n; i++) { const a = t / 420 * v + i * Math.PI * 2 / n; g.strokeStyle = i % 2 ? '#7fe0ff' : '#e8fbff'; g.lineWidth = lw * (1 + 0.3 * p); g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, r, a, a + Math.PI * 1.35 / n); g.stroke(); }
+    if (!fx('ring', 0, 0, 380 * (1 + 0.03 * p), 0.95, t / 700, true)) for (const [r, n, v, lw] of [[330, 3, 1, 26], [245, 5, -1.6, 18]]) for (let i = 0; i < n; i++) { const a = t / 420 * v + i * Math.PI * 2 / n; g.strokeStyle = i % 2 ? '#7fe0ff' : '#e8fbff'; g.lineWidth = lw * (1 + 0.3 * p); g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, r, a, a + Math.PI * 1.35 / n); g.stroke(); } else fx('ring', 0, 0, 260 * (1 - 0.03 * p), 0.8, -t / 500, true);
     g.restore();
     for (let i = 0; i < 9; i++) {                       // 고리에서 솟는 빛기둥
       const u = (t / 620 + i * 0.37) % 1, a = i * 2.4, X = 490 + Math.cos(a) * 320, Y = 893 + Math.sin(a) * 80, h = 190 * Math.sin(u * Math.PI), l = g.createLinearGradient(0, Y - h, 0, Y);
@@ -334,6 +374,7 @@
   const back = k => { k = cl(k, 0, 1) - 1; return 1 + 2.7 * k * k * k + 1.7 * k * k; };       // 툭 튀어나왔다가 자리 잡기
   // 홈런 공 뒤의 불꽃 꼬리: at(j) = j칸 전의 공 자리 [x, y, 반지름], kind 1 = 홈런(금빛), 2 = 슈퍼 홈런(불꽃)
   function comet(at, n, kind, t, size) {
+    const a = at(0), z = at(3) || at(1); if (a && z) flame(kind !== 2, a[0], a[1], a[2] * (kind === 2 ? 1.75 : 1.45) * (1 + 0.06 * Math.sin(t / 45)), a[0] - z[0], a[1] - z[1], 0.95, 1.25);
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let j = n; j >= 0; j--) {
       const q = at(j); if (!q) continue;
@@ -348,6 +389,7 @@
     }
   }
   function bang(x, y, s, rot) {                         // 느낌표
+    if (fx('bang', x, y, 84 * s, g.globalAlpha, rot)) return;
     g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
     const p = new Path2D(); p.moveTo(-40, -118); p.quadraticCurveTo(0, -142, 40, -118); p.lineTo(17, 34); p.quadraticCurveTo(0, 46, -17, 34); p.closePath(); p.moveTo(27, 86); p.arc(0, 86, 27, 0, 7);
     g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 40; g.stroke(p); g.strokeStyle = '#3a1200'; g.lineWidth = 22; g.stroke(p);
@@ -360,7 +402,7 @@
       const q = g.createRadialGradient(x, y, 90, x, y, 900);
       q.addColorStop(0, `rgba(8,10,44,${0.3 * on})`); q.addColorStop(0.35, `rgba(8,10,44,${0.62 * on})`); q.addColorStop(1, `rgba(4,4,26,${0.82 * on})`);
       g.fillStyle = q; g.fillRect(-1500, -2500, 5000, 5000);
-      glow(480, 490, 640, sup ? '255,190,40' : '255,236,170', 0.34 * on);                                    // 타자 뒤의 빛
+      glow(480, 490, 640, sup ? '255,190,40' : '255,236,170', 0.34 * on); fx('burst', 480, 470, 620 * (0.9 + 0.1 * Math.sin(d / 60)), 0.5 * on, d / 2600, true);                                    // 타자 뒤의 빛
     }
     const ln = cl(d / 90, 0, 1) * (1 - cl((d - h) / 200, 0, 1));
     if (ln > 0) {                                       // 집중선
@@ -374,7 +416,7 @@
     const s = back(d / 130) * (1 + 0.5 * cl((d - h) / 170, 0, 1)), al = 1 - cl((d - h) / 170, 0, 1);
     if (al > 0 && s > 0) {                              // 충격 별
       g.globalAlpha = al; const z = s * (sup ? 1.25 : 1) * (1 + 0.025 * Math.sin(d / 28));
-      star(x, y, 12, 118 * z, 240 * z, 0.2, '#ff5a1f', '#3a1200', 14); star(x, y, 11, 92 * z, 186 * z, 0.5, '#ffc21a'); star(x, y, 10, 62 * z, 122 * z, 0.1, '#fffbe0'); g.globalAlpha = 1;
+      if (!fx('hit', x, y, 262 * z, al, 0.12)) { star(x, y, 12, 118 * z, 240 * z, 0.2, '#ff5a1f', '#3a1200', 14); star(x, y, 11, 92 * z, 186 * z, 0.5, '#ffc21a'); star(x, y, 10, 62 * z, 122 * z, 0.1, '#fffbe0'); } g.globalAlpha = 1;
     }
   }
   function homerFront(b, t) {                           // 타자 앞에 그리는 것
@@ -447,7 +489,7 @@
     pitcher(t);
     zone(b, t);
     if (hr) homerBack(hr, t); else if (b && b.mode === 'launch' && b.hit && t - b.t0 < 170) {      // 안타: 작은 충격 별
-      const d = (t - b.t0) / 170, z = back(d * 1.8) * (1 + 0.3 * d); g.globalAlpha = 1 - d * d; star(...SA.hit, 9, 52 * z, 108 * z, 0.2, '#ffc21a'); star(...SA.hit, 8, 34 * z, 70 * z, 0.5, '#fffbe0'); g.globalAlpha = 1;
+      const d = (t - b.t0) / 170, z = back(d * 1.8) * (1 + 0.3 * d); g.globalAlpha = 1 - d * d; if (!fx('hit', ...SA.hit, 122 * z, 1 - d * d, 0.2)) { star(...SA.hit, 9, 52 * z, 108 * z, 0.2, '#ffc21a'); star(...SA.hit, 8, 34 * z, 70 * z, 0.5, '#fffbe0'); } g.globalAlpha = 1;
     }
     if (hot()) aura(t);
     const out = b && (b.mode === 'launch' || b.mode === 'foulpop');
@@ -466,16 +508,13 @@
   // 팀 그림(art/field) 속 자세: [왼쪽 끝, 폭, 높이, 발 가운데, 글러브나 손의 자리]
   const FP = {
     ready: [0, 173, 216, 86, 106, 163], run1: [177, 221, 231, 118, 196, 94], run2: [402, 213, 234, 114, 62, 152], up: [619, 205, 272, 117, 176, 32],
-    throw: [828, 177, 230, 108, 15, 50], r1: [1009, 228, 227, 122], r2: [1241, 227, 227, 120], catch: [1472, 280, 232, 100, 247, 134]
+    throw: [828, 203, 249, 112, 53, 45], r1: [1035, 228, 227, 122], r2: [1267, 227, 227, 120], catch: [1498, 198, 235, 128, 32, 76],
+    reach: [1700, 231, 240, 92, 205, 76], tag: [1935, 228, 216, 78, 200, 172], slide: [2167, 265, 217, 128], lead: [2436, 200, 238, 84]
   };
+  const FF = { ready: [0.34, 84.9, 64.2, 0], up: [0.33, 732.5 - 619, 70, -0.05] };       // 앞을 보는 자세에는 저마다 다른 얼굴
   // 등장 그림(art/intro) 속 자세: [왼쪽 끝, 폭, 높이, 발 가운데]
   const IP = { stand: [0, 349, 579, 183], walk1: [353, 398, 577, 212], walk2: [755, 340, 578, 205] };
-  const SH = {};                                        // 불러온 그림들 (처음 쓸 때 한 번만 불러옴)
-  function sheet(path) {
-    if (!SH[path]) { const s = SH[path] = {}; const im = new Image(); im.onload = () => { s.im = im; }; im.onerror = () => setTimeout(() => { delete SH[path]; }, 4000); im.src = `art/${path}.webp${V}`; }
-    return SH[path].im || null;
-  }
-  const oppIdx = () => Math.max(0, TEAMS.findIndex(x => K.OPP && x.name === K.OPP.name));
+  const IF = { stand: [0.94, 185.5, 172.8], walk1: [0.94, 560.5, 172.8], walk2: [0.93, 963.1, 172.6] };
   const batKey = () => K.G.top ? 'k' : oppIdx(), defKey = () => K.G.top ? oppIdx() : 'k';
   function fieldArt() {                                 // 하나라도 아직이면 null (그동안은 3D가 대신 나옴)
     const a = [sheet('field'), sheet('field/' + defKey()), sheet('field/' + batKey())];
@@ -492,7 +531,10 @@
   function man(im, k, x, z, o) {
     const p = FP[k], c = ground(x, z), q = sizeAt(c[2]);
     g.save(); g.globalAlpha = o.a == null ? 1 : o.a; g.translate(c[0], c[1] + p[1] * q * 0.04 - (o.up || 0) * q); g.rotate(o.rot || 0); g.scale(q * (o.flip ? -1 : 1), q * (o.sy || 1));
-    g.drawImage(im, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]); g.restore();
+    g.drawImage(im, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]);
+    if (o.face === 5) { const s = sheet('field/skin'); if (s) g.drawImage(s, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]); }
+    const f = FF[k]; if (f && o.face) face(1, o.face, f[0], f[1] - p[3], f[2] - p[2], f[3]);
+    g.restore();
   }
   function shade(x, z, wide, a) {
     const c = ground(x, z), r = wide * sizeAt(c[2]);
@@ -500,12 +542,13 @@
   }
   function puff(X, Y, u, r) {                           // 흙먼지: u 0 → 1
     if (u <= 0 || u >= 1) return;
+    if (fx('dust', X, Y - r * 1.1, r * (1.5 + 1.6 * u), 0.9 * (1 - u))) return;
     g.fillStyle = `rgba(236,214,180,${0.55 * (1 - u)})`;
     for (let i = -2; i < 3; i++) { g.beginPath(); g.arc(X + i * r * (0.5 + u), Y - r * u * (1.2 - Math.abs(i) * 0.35), r * (0.35 + 0.5 * u), 0, 7); g.fill(); }
   }
 
   // 이 타구를 누가 받고 누가 던지는지 한 번만 정리
-  const SIDE = [-3.1, 0.6];                            // 아웃·세이프를 가리는 베이스에서는 받는 수비수가 베이스 왼쪽에 비켜서서, 달려온 주자에 가리지 않게
+  const TAG = [-4.5, 0.4], SIDE = [-3.1, 0.6];                            // 아웃·세이프를 가리는 베이스에서는 받는 수비수가 베이스 왼쪽에 비켜서서, 달려온 주자에 가리지 않게
   let plan = { of: null, get: [] };
   function readPlay(b) {
     if (plan.of === b) return plan;
@@ -516,7 +559,7 @@
       let who = null, best = 6;
       S.fielders.forEach(f => { const e = f.to || f.pos, d = Math.hypot(e[0] - sg.to[0], e[1] - sg.to[2]); if (d < best) { best = d; who = f; } });
       const side = !!(who && who.to && b.judge && !nx), e = who && (who.to || who.pos);
-      if (who) plan.get[i] = { who, te, side, pose: !sg.bounce && sg.to[1] > 1 ? 'up' : 'ready', at: side ? [e[0] + SIDE[0], e[1] + SIDE[1]] : e, thr: nx ? nx.t0 : 0, dir: nx && ground(nx.to[0], nx.to[2])[0] > ground(sg.to[0], sg.to[2])[0] };
+      if (who) plan.get[i] = { who, te, side, pose: side ? (sg.from[2] < 0 ? 'tag' : 'reach') : !sg.bounce && sg.to[1] > 1 ? 'up' : 'ready', at: side ? [e[0] + (sg.from[2] < 0 ? TAG : SIDE)[0], e[1] + (sg.from[2] < 0 ? TAG : SIDE)[1]] : e, thr: nx ? nx.t0 : 0, dir: nx && ground(nx.to[0], nx.to[2])[0] < ground(sg.to[0], sg.to[2])[0] };
     });
     return plan;
   }
@@ -530,7 +573,7 @@
     const c = ground(x, z), lift = u => u * 0.89;
     let X = c[0], Y = c[1] - y * lift(c[2]), r = Math.max(4 / cam.z, 9 * Math.pow(c[2] / 18, 0.75) * (1 + y / 75));
     const e = ground(sg.to[0], sg.to[2]), a = ground(sg.from[0], sg.from[2]);
-    if (got) { const p = ptOf(got.pose, got.at[0], got.at[1], got.side), k = s * s; X += (p[0] - e[0]) * k; Y += (p[1] - e[1] + sg.to[1] * lift(e[2])) * k; r *= 1 - 0.15 * k; }
+    if (got) { const p = ptOf(got.pose, got.at[0], got.at[1], got.side && got.pose !== 'tag'), k = s * s; X += (p[0] - e[0]) * k; Y += (p[1] - e[1] + sg.to[1] * lift(e[2])) * k; r *= 1 - 0.15 * k; }
     if (b.hr) { const k = s * s; Y -= (b.super ? 175 : 34) * k; r *= 1 - (b.super ? 0.55 : 0.1) * k; }       // 관중석으로, 슈퍼 홈런은 경기장 밖 하늘로
     if (from) { const p = ptOf('throw', from.at[0], from.at[1], from.dir), k = (1 - s) * (1 - s); X += (p[0] - a[0]) * k; Y += (p[1] - a[1] + sg.from[1] * lift(a[2])) * k; }
     else if (i === 0 && sg.from[2] < 0) { const p = ptOf('catch', ...CATCH), k = (1 - s) * (1 - s); X += (p[0] - a[0]) * k; Y += (p[1] - a[1] + sg.from[1] * lift(a[2])) * k; }       // 포수가 던짐 (도루)
@@ -539,6 +582,7 @@
     return [X, Y, r, c[0], c[1], y];
   }
   const CATCH = [-2.3, -2.2];                           // 포수 자리: 홈 바로 뒤, 주자를 가리지 않게 살짝 왼쪽
+  const defFace = i => (i * 2 + (K.G.top ? oppIdx() * 2 + 3 : 1)) % 9;       // 수비수 여덟 명이 모두 다른 얼굴
   function fielders(im, t) {
     const out = [];
     S.fielders.forEach((f, i) => {
@@ -546,7 +590,7 @@
       if (f.to) {
         const u = cl((t - f.t0) / Math.max(1, f.t1 - f.t0), 0, 1);
         f.pos = [lp(f.from[0], f.to[0], u), lp(f.from[1], f.to[1], u)];
-        if (plan.get.some(q => q.side && q.who === f)) { sx = SIDE[0] * u; sz = SIDE[1] * u; }
+        const q = plan.get.find(q => q && q.side && q.who === f), off = q && q.pose === 'tag' ? TAG : SIDE; if (q) { sx = off[0] * u; sz = off[1] * u; }
         if (u > 0 && u < 1) {
           const n = Math.floor(t / 125 + i) % 2; k = n ? 'run2' : 'run1';
           o = { up: Math.abs(Math.sin((t / 125 + i) * Math.PI)) * 12, flip: ground(f.to[0] + (u && sx / u), f.to[1] + (u && sz / u))[0] < ground(f.from[0], f.from[1])[0], run: true };
@@ -555,26 +599,29 @@
       plan.get.forEach(q => {
         if (q.who !== f) return;
         if (q.thr && t > q.thr - 130 && t < q.thr + 480) { k = 'throw'; o = { flip: q.dir }; }
-        else if (t > q.te - (q.pose === 'up' ? 200 : 60) && (!q.thr || t < q.thr)) {
-          k = q.pose; const d = t - q.te; o = { flip: q.side, sy: d > 0 && d < 260 ? 1 - 0.07 * Math.sin(d / 260 * Math.PI) : 1 };        // 공을 받는 순간 살짝 눌림
+        else if (t > q.te - (q.pose === 'up' ? 200 : q.pose === 'ready' ? 60 : 260) && (!q.thr || t < q.thr)) {
+          k = q.pose; const d = t - q.te; o = { flip: q.side && k !== 'tag', sy: d > 0 && d < 260 ? 1 - 0.07 * Math.sin(d / 260 * Math.PI) : 1 };        // 공을 받는 순간 살짝 눌림
         }
       });
-      out.push({ im, k, who: f, x: f.pos[0] + sx, z: f.pos[1] + sz, o, wide: k === 'ready' || k === 'up' ? 62 : 70 });
+      out.push({ im, k, who: f, x: f.pos[0] + sx, z: f.pos[1] + sz, o, wide: k === 'ready' || k === 'up' ? 62 : 70 }); o.face = defFace(i);
     });
-    out.push({ im, k: 'ready', x: 0, z: 18.4, o: { sy: 1 + 0.013 * Math.sin(t / 270) }, wide: 62 });      // 투수
+    out.push({ im, k: 'ready', x: 0, z: 18.4, o: { sy: 1 + 0.013 * Math.sin(t / 270), face: K.G.top ? pitFace() : faceOf(K.curPit()) }, wide: 62 });      // 투수
     const b = plan.of, d = b && b.segs[0].from[2] < 0 ? t - b.segs[0].t0 : -1, hop = d > -160 && d < 260 && d !== -1 ? Math.sin((d + 160) / 420 * Math.PI) : 0;       // 도루: 벌떡 일어나며 던짐
     out.push({ im, k: 'catch', x: CATCH[0], z: CATCH[1], o: { sy: 1 + 0.012 * Math.sin(t / 260) + 0.12 * hop, up: 16 * hop, rot: 0.1 * hop }, wide: 78 });
     return out;
   }
   const baseAt = p => { const P = K.PATH, c = cl(p, 0, 4), i = Math.min(3, Math.floor(c)), f = c - i; return [lp(P[i][0], P[i + 1][0], f), lp(P[i][1], P[i + 1][1], f)]; };
+  const slid = r => { const b = plan.of; return r.to < 4 && !!(b && b.judge && r.to > 1 && r.to > r.from && Math.hypot(K.PATH[r.to][0] - b.judge.x, K.PATH[r.to][1] - b.judge.z) < 5); };       // 2루, 3루에서 아슬아슬하면 미끄러져 들어감
   function runners(im, t) {
     const out = [];
     S.runners.forEach((r, i) => {
       const n = r.to - r.from, end = r.t0 + r.per * n, u = n > 0 ? cl((t - r.t0) / (r.per * n), 0, 1) : 1, at = r.from + n * u, p = baseAt(at);
       const run = u > 0 && u < 1, leg = cl(Math.floor(at + (run ? 1e-6 : 0.01)), 0, 3), A = ground(...K.PATH[leg]), B = ground(...K.PATH[leg + 1]);
-      const o = { flip: B[0] < A[0] }; let k = 'r2';
+      const o = { flip: B[0] < A[0], face: faceOf(r.p) }; let k = n > 0 && u >= 1 && slid(r) ? 'slide' : 'lead';
       if (run) { k = Math.floor(t / 115 + i) % 2 ? 'r2' : 'r1'; o.up = Math.abs(Math.sin((t / 115 + i) * Math.PI)) * 14; o.run = true; }
       else o.sy = 1 + 0.012 * Math.sin(t / 240 + i);
+      if (k === 'slide' && t - end > 520) k = 'lead';                          // 슬라이딩한 뒤 일어나기
+      if (run && slid(r) && end - t < 300) { k = 'slide'; o.up = 0; o.dust = 1; }
       if (n > 0 && u >= 1 && (r.to >= 4 || r.out)) o.a = 1 - cl((t - end - (r.to >= 4 ? 150 : 550)) / 450, 0, 1);       // 홈에 들어왔거나 아웃이면 사라짐
       if (o.a !== 0) out.push({ im, k, x: p[0], z: p[1], o, wide: 72, near: 1.5 });      // 베이스에서 수비수와 겹치면 주자가 앞에 보이게
     });
@@ -671,7 +718,8 @@
     const Q = catcherNow(b, t), qp = Q && all.find(p => p.who === Q.who); if (qp) ring(qp, t);
     if (b) b.segs.forEach((sg, i) => { if (!b.hr && !plan.get[i] || sg.bounce) { const c = ground(sg.to[0], sg.to[2]); puff(c[0], c[1], (t - sg.t0 - sg.dur) / 420, 9); } });       // 공이 떨어진 자리
     all.forEach(p => {
-      if (p.o.run) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 330 + j / 3) % 1; g.fillStyle = `rgba(236,214,180,${0.5 * (1 - u)})`; g.beginPath(); g.arc(c[0] + d * (48 + u * 60) * q, c[1] - u * 16 * q, (7 + u * 13) * q, 0, 7); g.fill(); } }
+      if (p.k === 'slide' && p.o.dust) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 260 + j / 3) % 1; fx('dust', c[0] + d * (70 + u * 70) * q, c[1] - (14 + 26 * u) * q, (34 + 40 * u) * q, 0.85 * (1 - u)); } }
+      else if (p.o.run) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 330 + j / 3) % 1; g.fillStyle = `rgba(236,214,180,${0.5 * (1 - u)})`; g.beginPath(); g.arc(c[0] + d * (48 + u * 60) * q, c[1] - u * 16 * q, (7 + u * 13) * q, 0, 7); g.fill(); } }
       man(p.im, p.k, p.x, p.z, p.o);
     });
     const big = b && b.hr && b.kt, row = () => frontRow(im, t, cam.x - W / z / 2 - 10, cam.x + W / z / 2 + 10);
@@ -743,7 +791,9 @@
       q.addColorStop(0, `rgba(255,244,190,${al})`); q.addColorStop(1, 'rgba(255,244,190,0)'); g.fillStyle = q; g.fillRect(x - HT, y - HT * 1.4, HT * 2, HT * 1.6);
     }
     g.fillStyle = 'rgba(50,25,10,.38)'; g.beginPath(); g.ellipse(x, y - 4 * k, 158 * k, 26 * k, 0, 0, 7); g.fill();
-    const p = IP[key]; g.save(); g.translate(x, y - up * k); g.rotate(rot); g.scale(k, k * sy); g.drawImage(im, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]); g.restore();
+    const p = IP[key]; g.save(); g.translate(x, y - up * k); g.rotate(rot); g.scale(k, k * sy); g.drawImage(im, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]);
+    const F = faceOf(K.curBat()), f = IF[key]; if (F === 5) { const s = sheet('intro/skin'); if (s) g.drawImage(s, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]); }
+    face(0, F, f[0], f[1] - p[0] - p[3], f[2] - p[2], 0); g.restore();
     if (a > 60 && a < 760) {                            // 헬멧이 반짝
       const v = (a - 60) / 700, r = 62 * k * Math.sin(v * Math.PI), cx = x + (112 - IP.stand[3]) * k, cy = y - 540 * k * sy;
       g.save(); g.translate(cx, cy); g.rotate(v * 1.2); g.fillStyle = '#fff'; g.beginPath();
@@ -754,12 +804,15 @@
   // ---------- 화면 고르기 ----------
   // 그림이 다 온 화면만 2D로. 부를 때마다 다음 화면에 쓸 그림도 미리 불러 둠
   function usable(view) {
+    if (view === 'menu' || view === 'result' || view === 'pitch') { const s = SCENE[view]; return !left && !!s && s.ok(); }
     if (!K.G || !K.OPP) return false;
-    const p = pitcherArt(), f = fieldArt(), n = introArt(); sheet('intro/k'); sheet('intro/' + oppIdx());
+    const p = pitcherArt(), f = fieldArt(), n = introArt(); sheet('intro/k'); sheet('intro/' + oppIdx()); if (SCENE.pitch) SCENE.pitch.ok();
     if (left) return false;
     return view === 'bat' ? !!p : view === 'field' ? !!f : view === 'intro' ? !!n && !!S.intro : false;
   }
-  ['field', 'field/k', 'intro/k'].forEach(sheet);      // 어느 팀과 하든 쓰는 그림은 미리
+  ['field', 'field/k', 'intro/k', 'face_c', 'face_h', 'fx', 'field/skin', 'intro/skin'].forEach(sheet);      // 어느 팀과 하든 쓰는 그림은 미리
   const SCENE = { bat: draw, field: drawField, intro: drawIntro };
-  K.art2d = { draw: t => SCENE[S.view](t), get ready() { return left === 0; }, usable, SA, target, ZN, preload: pitcherArt };
+  K.ballIm = () => I.ball;
+  K.a2 = { V, cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, comet, drawBall, SCENE };
+  K.art2d = { draw: (t, view) => SCENE[view || S.view](t), get ready() { return left === 0; }, usable, SA, target, ZN, preload: pitcherArt };
 })();

@@ -352,6 +352,7 @@
         const a = i / 40 * Math.PI * 2, v = 2 + Math.random() * 3.5;
         parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c, t0, life: 1400 });
       }
+      parts.push({ x, y, vx: 0, vy: 0, t0, life: 900, r: Math.min(K.W, K.H) * (0.14 + Math.random() * 0.1), rot: Math.random() * 6 });      // 폭죽 그림
     }
   }
   function drawParts(t) {
@@ -359,6 +360,7 @@
       const p = parts[i], age = t - p.t0;
       if (age < 0) continue;
       if (age > p.life) { parts.splice(i, 1); continue; }
+      if (p.r) { const u = age / p.life; if (K.a2) K.a2.fx('work', p.x, p.y + 14 * u, p.r * (1 - Math.pow(1 - u, 3)), 1 - u * u * u, p.rot, true); continue; }
       p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.vx *= 0.985; p.vy *= 0.985;
       ctx.globalAlpha = 1 - age / p.life; ctx.fillStyle = p.c; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
     }
@@ -385,9 +387,9 @@
   function render(t, view) {
     const G = K.G;
     ctx.clearRect(0, 0, K.W, K.H);
-    if (G && K.art2d && K.art2d.usable(view)) {      // 타석, 타구·수비, 등장은 2D 그림으로 (3D는 쉬게 함)
+    if (K.art2d && K.art2d.usable(view)) {      // 타석, 타구·수비, 등장은 2D 그림으로 (3D는 쉬게 함)
       crowdAndBoard(t);
-      K.art2d.draw(t); setBall(null); trailPts.length = 0; lastView = '2d';
+      K.art2d.draw(t, view); setBall(null); trailPts.length = 0; lastView = '2d';
       flash(t); drawParts(t);
       return;
     }
