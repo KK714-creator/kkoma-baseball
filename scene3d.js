@@ -336,8 +336,9 @@
     }
   }
   function flash(t) {
-    const sup = S.superHR && t - S.superHR < 700;
-    const a = 1 - (t - (S.flash || 0)) / (sup ? 600 : 200);
+    const hold = S.ball && S.ball.hold;                  // 2D 홈런은 멈춤 효과가 따로 있어서 짧게만 번쩍
+    const sup = S.superHR && t - S.superHR < 700 && !hold;
+    const a = 1 - (t - (S.flash || 0)) / (sup ? 600 : hold ? 90 : 200);
     if (a <= 0) return;
     ctx.fillStyle = sup ? `rgba(255,214,60,${0.7 * a})` : `rgba(255,255,255,${0.6 * a})`; ctx.fillRect(0, 0, K.W, K.H);
   }

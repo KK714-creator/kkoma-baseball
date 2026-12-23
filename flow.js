@@ -121,7 +121,8 @@
     else if (Math.random() < 0.4) K.call(false, ['wind1', 'wind2', 'wind4']);
     K.later(Math.round(1000 * CH.RELEASE), () => {
       const dur = ballDur();
-      const to = [t.x * ZONE.hw, ZONE.cy - t.y * ZONE.hh, ZONE.z];
+      const side = G.top ? 1 : -1;                         // 우리가 던질 때는 투수 뒤에서 보니까 화면의 왼쪽 = 경기장의 오른쪽
+      const to = [side * t.x * ZONE.hw, ZONE.cy - t.y * ZONE.hh, ZONE.z];
       S.ball = { mode: 'pitch', t0: now(), dur: t.super ? dur * 0.8 : dur, from: [-0.4, 2.0, 17.3], to, inZone: t.inZone, aim: t, done: false, swung: false, super: !!t.super };
       G.pitch = S.ball;
       if (G.top && G.buntArmed) S.ball.bunt = true;
@@ -265,30 +266,43 @@
     K.hint(G.stealArmed ? (stealBase() === 1 ? '2루 주자가 3루로 뛸 거예요!' : '1루 주자가 2루로 뛸 거예요!') : '');
     K.updateRunBtns();
   }
+  // 아웃·세이프: 주자가 공보다 먼저 닿으면 세이프, 공이 먼저면 아웃. 판정 글자도 공이 닿은 바로 그때 나와요
+  const FIRST = [18.7, 19.0];
+  function race(r, ballAt, chance) {   // 주자가 베이스에 닿을 시간을 정하고, 그 시간으로 판정
+    r.per = (ballAt + (Math.random() < chance ? -1 : 1) * (130 + Math.random() * 170) - r.t0) / (r.to - r.from);
+    const safe = r.t0 + r.per * (r.to - r.from) <= ballAt;
+    if (!safe) r.out = ballAt;
+    return safe;
+  }
+  function cover(key, T, ms) {         // 수비수가 1루로 가서 공 받을 준비
+    const f = S.fielders.find(x => x.key === key);
+    if (f) { f.from = f.pos.slice(); f.to = FIRST.slice(); f.t0 = T; f.t1 = T + ms; }
+  }
   function stealPlay(from, pitchRes) {
     const G = K.G;
     G.phase = 'field'; S.view = 'field';
     const T = now() + 150, to = from + 1;
     const runner = G.bases[from];
-    const safe = Math.random() < D().steal;
     const BASE = [[19.4, 19.4], [0, 38.8], [-19.4, 19.4]];
     const tgt = BASE[to];
     // 포수가 송구, 커버 수비수가 베이스로
-    S.ball = { mode: 'field', segs: [{ from: [0, 1.6, -0.6], to: [tgt[0], 1.2, tgt[1]], t0: T + 250, dur: 750, peak: 1.2 }] };
-    const cover = S.fielders.find(f => f.key === (to === 1 ? 'SS' : '3B'));
-    if (cover) { cover.from = cover.pos.slice(); cover.to = [tgt[0] + (to === 1 ? -0.8 : 0.8), tgt[1] - 0.6]; cover.t0 = T; cover.t1 = T + 800; }
+    const ballAt = T + 1000;
+    S.ball = { mode: 'field', segs: [{ from: [0, 1.6, -0.6], to: [tgt[0], 1.2, tgt[1]], t0: T + 250, dur: 750, peak: 1.2 }], judge: { at: ballAt, x: tgt[0], z: tgt[1] } };
+    const cv = S.fielders.find(f => f.key === (to === 1 ? 'SS' : '3B'));
+    if (cv) { cv.from = cv.pos.slice(); cv.to = [tgt[0] + (to === 1 ? -0.8 : 0.8), tgt[1] - 0.6]; cv.t0 = T; cv.t1 = T + 800; }
     S.runners = [];
-    G.bases.forEach((r, i) => { if (r) S.runners.push({ p: r, from: i + 1, to: i === from ? i + 1 + (safe ? 1 : 0.92) : i + 1, t0: T - 400, per: 1250 }); });
+    G.bases.forEach((r, i) => { if (r) S.runners.push({ p: r, from: i + 1, to: i === from ? i + 2 : i + 1, t0: T - 400, per: 1250 }); });
+    const safe = race(S.runners.find(r => r.to > r.from), ballAt, D().steal);
     K.call(true, 'steal1');
     setTimeout(() => {
       if (!K.G || K.G.over) return;
       G.stealArmed = false;
       if (safe) {
         G.bases[to] = runner; G.bases[from] = null;
-        K.pop('도루 성공!'); K.call(true, to === 1 ? 'safe2' : 'safe3', K.maybe(0.5, 'a_steal')); K.crowd(1.4, 0.25); K.fanfare();
+        K.pop('도루 세이프!'); K.call(true, to === 1 ? 'safe2' : 'safe3', K.maybe(0.5, 'a_steal')); K.crowd(1.4, 0.25); K.fanfare();
       } else {
         G.bases[from] = null; G.outs++;
-        K.pop('도루 실패', 'blue'); K.call(true, 'cs', K.maybe(0.5, 'a_cs'));
+        K.pop('도루 아웃!', 'blue'); K.call(true, 'cs', K.maybe(0.5, 'a_cs'));
       }
       K.hud();
       K.later(1500, () => {
@@ -297,7 +311,7 @@
         if (G.outs >= 3) { G.phase = 'end'; return endHalf(); }
         resolve(pitchRes);
       });
-    }, T + 1050 - now());
+    }, ballAt + 60 - now());
   }
 
   function contactAt(b, res, spray) {
@@ -310,11 +324,19 @@
       S.ball = { mode: 'foulpop', t0: now(), dur: 700, from: b.to, dir: spray < 0 ? -1 : 1 };
       return resolve(res);
     }
-    K.crowd(res.t === 'hr' ? 3 : 1.6, res.k === 'hit' ? 0.3 : 0.18);
-    if (res.super) { S.superHR = now(); S.shakeUntil = now() + 900; K.call(true, 'superhit'); }
-    else K.call(true, res.t === 'hr' ? ['big1', 'big2'] : ['hit1', 'hit2', 'hit3', 'hit4']);
-    S.ball = { mode: 'launch', t0: now(), from: b.to, spray, up: res.t === 'ground' ? -0.3 : 1 };
-    setTimeout(() => playInField(res, spray), K.art2d && K.G.top && K.art2d.ready ? 620 : 380);   // 2D 타석에서는 마무리 자세까지 보여 줌
+    const flat = K.G.top && K.art2d && K.art2d.usable('bat'), hr = res.t === 'hr';
+    const hold = flat && hr ? (res.super ? 640 : 460) : 0;      // 홈런은 맞은 순간 화면이 잠깐 멈춰요
+    S.ball = { mode: 'launch', t0: now(), from: b.to, spray, up: res.t === 'ground' ? -0.3 : 1, hold, hr: hr ? (res.super ? 2 : 1) : 0, hit: res.k === 'hit' };
+    if (hold) { K.beep(62, 0.5, 'sine', 0.5); K.beep(124, 0.22, 'triangle', 0.25); }
+    if (res.super) S.superHR = now();
+    const go = () => {
+      K.crowd(hr ? 3 : 1.6, res.k === 'hit' ? 0.3 : 0.18);
+      if (res.super) S.shakeUntil = now() + 900; else if (hold) S.shakeUntil = now() + 520;
+      if (hold) K.swoosh();
+      K.call(true, res.super ? 'superhit' : hr ? ['big1', 'big2'] : ['hit1', 'hit2', 'hit3', 'hit4']);
+    };
+    if (hold) setTimeout(go, hold); else go();
+    setTimeout(() => playInField(res, spray), flat ? 620 + (hold ? hold + 260 : 0) : 380);   // 2D 타석에서는 마무리 자세까지 보여 줌
   }
 
   // ---------- 타구 → 수비 화면 ----------
@@ -326,7 +348,7 @@
     K.stopMusic();
     const A = Math.PI / 4;
     let a = spray * A * 0.85;
-    const segs = []; let catchBy = null, end = 0;
+    const segs = []; let catchBy = null, end = 0, ballAt = 0;      // ballAt: 1루로 던진 공이 닿는 시간
     const T = now() + 100;
     const land = (dist, ang) => [Math.sin(ang) * dist, Math.cos(ang) * dist];
     if (res.k === 'hit') {
@@ -349,25 +371,27 @@
       const left = spray < 0;
       const key = left ? '3B' : '1B';
       const L = left ? [-5.5, 9] : [5.5, 9];
-      const roll = 1300;
+      const roll = 1050;
       segs.push({ from: [0, 0.4, 0.4], to: [L[0], 0.08, L[1]], t0: T, dur: roll, peak: 0.25, bounce: 2 });
       catchBy = { key, pt: L, t: T + roll + 150, kind: 'catch' };
-      if (res.t === 'sac') {
-        if (key === '1B') { const f2 = S.fielders.find(f => f.key === '2B'); f2.from = f2.pos.slice(); f2.to = [18.8, 19.0]; f2.t0 = T; f2.t1 = T + 1100; }
-        segs.push({ from: [L[0], 1.3, L[1]], to: [19.4, 1.3, 19.4], t0: T + roll + 350, dur: 550, peak: 1.0 });
-      }
-      end = T + roll + 1200;
+      cover(key === '1B' ? '2B' : '1B', T, key === '1B' ? 1100 : 700);
+      ballAt = T + roll + 350 + 480;
+      segs.push({ from: [L[0], 1.3, L[1]], to: [19.4, 1.3, 19.4], t0: ballAt - 480, dur: 480, peak: 1.0 });
+      end = ballAt + 400;
     } else if (res.t === 'ground') {
       const key = pickOne(['3B', 'SS', '2B', '1B'].filter(k => k !== '1B' || Math.random() < 0.3));
       const f = POS[key];
       const ang = Math.atan2(f[0], f[1]) + (Math.random() - 0.5) * 0.12;
       const dist = Math.hypot(f[0], f[1]) - 1.5;
       const L = land(dist, ang);
-      const roll = 700 + dist * 12;
+      const roll = 600 + dist * 10;
       segs.push({ from: [0, 0.6, 0.4], to: [L[0], 0.3, L[1]], t0: T, dur: roll, peak: 1.6, bounce: 3 });
       catchBy = { key, pt: L, t: T + roll, kind: 'catch' };
-      if (key !== '1B') segs.push({ from: [L[0], 1.4, L[1]], to: [19.4, 1.4, 19.4], t0: T + roll + 250, dur: 520, peak: 1.5 });
-      end = T + roll + 250 + 700;
+      const thr = key === '1B' ? 300 : 460;               // 1루수가 잡으면 2루수가 1루로 와서 받아요
+      cover(key === '1B' ? '2B' : '1B', T, key === '1B' ? 1100 : 700);
+      ballAt = T + roll + 230 + thr;
+      segs.push({ from: [L[0], 1.4, L[1]], to: [19.4, 1.4, 19.4], t0: ballAt - thr, dur: thr, peak: key === '1B' ? 0.5 : 1.5 });
+      end = ballAt + 450;
     } else {
       const key = pickOne(['LF', 'CF', 'RF', 'SS', '2B']);
       const f = POS[key];
@@ -378,7 +402,7 @@
       catchBy = { key, pt: L, t: T + fly, kind: 'catch' };
       end = T + fly + 500;
     }
-    S.ball = { mode: 'field', segs, hr: res.t === 'hr', super: !!res.super };
+    S.ball = { mode: 'field', segs, hr: res.t === 'hr', super: !!res.super, kt: G.top, judge: ballAt ? { at: ballAt, x: 19.4, z: 19.4 } : null };
     // 수비수 자동 이동
     if (catchBy) {
       let key = catchBy.key;
@@ -392,10 +416,6 @@
       res.by = key; res.side = a;   // 해설이 방향을 맞게 말하도록
       const fd = S.fielders.find(f => f.key === key);
       if (fd) { fd.from = fd.pos.slice(); fd.to = catchBy.pt.slice(); fd.t0 = T + 150; fd.t1 = catchBy.t; }
-      if (res.k !== 'bunt' && res.t === 'ground' && key !== '1B') {
-        const f1 = S.fielders.find(f => f.key === '1B');
-        f1.from = f1.pos.slice(); f1.to = [18.6, 19.0]; f1.t0 = T; f1.t1 = T + 700;
-      }
     }
     // 주자 이동
     const b = K.curBat();
@@ -406,14 +426,16 @@
       S.runners.push({ p: b, from: 0, to: Math.min(4, n), t0: T + 250, per: 900 });
     } else if (res.k === 'bunt') {
       G.bases.forEach((r, i) => { if (r) S.runners.push({ p: r, from: i + 1, to: Math.min(4, i + 2), t0: T + 100, per: 1100 }); });
-      S.runners.push({ p: b, from: 0, to: res.t === 'single' ? 1 : 0.93, t0: T + 150, per: 1500, out: res.t !== 'single' });
+      const r = { p: b, from: 0, to: 1, t0: T + 150 };
+      race(r, ballAt, res.t === 'single' ? 1 : 0); S.runners.push(r);
     } else if (res.t === 'ground') {
       G.bases.forEach((r, i) => { if (r) S.runners.push({ p: r, from: i + 1, to: i + 1, t0: T, per: 900 }); });
-      S.runners.push({ p: b, from: 0, to: 0.9, t0: T + 250, per: 1000, out: true });
+      const r = { p: b, from: 0, to: 1, t0: T + 200 };
+      race(r, ballAt, 0); S.runners.push(r);
     } else {
       G.bases.forEach((r, i) => { if (r) S.runners.push({ p: r, from: i + 1, to: i + 1, t0: T, per: 900 }); });
     }
-    const popAt = res.k === 'hit' ? segs[0].t0 + segs[0].dur : res.k === 'bunt' ? T + 1950 : catchBy.t;
+    const popAt = res.k === 'hit' ? segs[0].t0 + segs[0].dur : ballAt ? ballAt + 60 : catchBy.t;
     setTimeout(() => resolve(res), Math.max(0, popAt - now()));
     S.fieldEnd = end;
   }

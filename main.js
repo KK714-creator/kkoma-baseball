@@ -92,6 +92,10 @@
     const t = performance.now();
     const G = K.G;
     const inGame = $('game').classList.contains('on');
+    const tv = $('cheerTV'), end = $('result').classList.contains('on');
+    document.body.classList.toggle('tvOn', !!(tv && tv.classList.contains('on')));      // 응원 창이 켜져 있으면 글자 자리를 비켜 줌
+    document.body.classList.toggle('endView', end);
+    $('game').classList.toggle('aimView', $('pitchUI').classList.contains('on'));
     document.body.classList.toggle('art2d', !!(G && inGame && K.art2d && K.art2d.usable(S.view)));
     try {
       if (!G || !inGame) K.render3d(t, $('result').classList.contains('on') ? 'result' : 'menu');
