@@ -6,7 +6,7 @@
   const CTX = window.AudioContext || window.webkitAudioContext;
   let bin = null, q = [], cur = null, seq = 0, bed = null;
   const dec = {};
-  fetch('sounds/voice.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { bin = b; }).catch(() => {});
+  const got = fetch('sounds/voice.bin?v=1224f').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { bin = b; }).catch(() => {});
 
   const one = a => a[(Math.random() * a.length) | 0];
   const lastPick = {};
@@ -19,7 +19,8 @@
   function load(i) {
     if (dec[i]) return dec[i];
     const v = VOX[i], ac = K.audioCtx();
-    if (!v || !bin || !ac) return Promise.reject();
+    if (!v || !ac) return Promise.reject();
+    if (!bin) return Promise.race([got, new Promise(r => setTimeout(r, 5000))]).then(() => bin ? load(i) : Promise.reject());      // 아직 받는 중이면 잠깐 기다림
     return (dec[i] = new Promise((res, rej) => {
       const p = ac.decodeAudioData(bin.slice(v[0], v[0] + v[1]), res, rej);
       if (p && p.catch) p.catch(rej);
