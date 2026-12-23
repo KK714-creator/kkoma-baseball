@@ -248,10 +248,8 @@
   function newGame(t) {
     makeKT();
     OPP = { ...t, short: t.name.split(' ')[0], jersey: t.c1, helmet: t.c1, c1: t.c1 === '#ffffff' ? '#074ca1' : t.c1, c2: t.c2 };
-    OPP_LINE = Array.from({ length: 9 }, (_, i) => ({
-      ...OPP, name: `${OPP.short} ${i + 1}번`, no: [7, 4, 10, 25, 33, 9, 2, 15, 6][i], order: i + 1, key: 'op' + i
-    }));
-    OPP_P = { ...OPP, name: `${OPP.short} 투수`, no: 21, key: 'opP' };
+    OPP_LINE = t.line.map(([no, name, pos], i) => ({ ...OPP, name, no, pos, order: i + 1, key: 'op' + i }));
+    OPP_P = { ...OPP, name: t.pit[1], no: t.pit[0], pos: '투수', key: 'opP' };
     G = {
       inning: 1, top: true, outs: 0, balls: 0, strikes: 0, bases: [null, null, null],
       score: { kt: 0, opp: 0 }, bat: { kt: 0, opp: 0 }, phase: 'idle', timers: [], over: false,
@@ -352,7 +350,7 @@
   // 공유: 다른 부분에서 쓸 함수
   window.__K = { $, cv, ctx, S, POS, now, get G() { return G; }, get W() { return W; }, get H() { return H; },
     caption, speak, audioCtx: () => AC, muted: () => MUTE, voiceBusy: () => !voiceEl.paused && !voiceEl.ended, stopVoiceEl: () => { try { voiceEl.pause(); } catch (e) {} },
-    beep, fanfare, batCrack, mitt, swoosh, crowd, say, pickOne, playMusic, duckMusic, stopMusic, fadeMusic, unlock,
+    beep, fanfare, batCrack, mitt, swoosh, crowd, say, pickOne, playMusic, musicOn: () => !bgm.paused, duckMusic, stopMusic, fadeMusic, unlock,
     hud, pop, scoreUp, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
     get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
 

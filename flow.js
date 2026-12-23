@@ -50,19 +50,19 @@
         walkUp(b, u || K.cheer.any ? 17000 : 8500, u);
       });
     } else {
-      K.stopMusic();
+      K.cheer.defence();                       // KT가 던지는 동안 응원곡이 이어짐
       walkUp(b, 4600, null);
     }
   }
   // ---------- 타자 등장 장면 ----------
   function walkUp(b, dur, url) {
     const G = K.G, st = G.stats[b.key] || { ab: 0, h: 0 }, el = id => document.getElementById(id);
-    K.stopMusic();                  // 앞에서 나오던 응원을 끊고 새 타자의 응원가만
+    if (G.top) K.stopMusic();       // 앞에서 나오던 응원을 끊고 새 타자의 응원가만
     const walk = G.top ? 4600 : 3000;
     const my = S.intro = { t0: now(), walk, dur, swings: G.top ? (dur > 9000 ? 3 : 1) : 0 };
     S.view = 'intro';
     el('inNo').textContent = b.no; el('inTop').textContent = `${G.top ? 'KT 위즈' : K.OPP.short} ${b.order}번 타자${b.pos ? ' · ' + b.pos : ''}`;
-    el('inName').textContent = G.top ? b.name : K.OPP.name;
+    el('inName').textContent = b.name;
     el('inSub').textContent = b.song && url ? '🎵 ' + b.song : G.top && !url && K.cheer.on ? '🎵 ' + K.cheer.title(b) : st.ab ? `오늘 ${st.ab}타수 ${st.h}안타` : '오늘 첫 타석';
     const go = () => {
       if (S.intro !== my || G.phase !== 'intro' || S.view !== 'intro') return;
@@ -79,7 +79,7 @@
       K.crowd(2.5, 0.16);
       K.later(700, () => K.call(false, 'kb' + b.order, K.voxName(b.name), on === '123' ? 'full' : on && Math.random() < 0.5 ? 'ron' + on : null, on.length > 1 ? K.maybe(0.35, 'a_chance') : null));
     } else {
-      K.later(400, () => K.call(false, 'bat' + b.order, on === '123' ? 'oppfull' : null, on === '123' ? K.maybe(0.6, 'a_crisis') : null));
+      K.later(400, () => K.call(false, 'bat' + b.order, K.voxName(b.name), on === '123' ? 'oppfull' : null, on === '123' ? K.maybe(0.6, 'a_crisis') : null));
     }
   }
   function firstPitch() {
@@ -102,7 +102,7 @@
       });
     } else {
       G.phase = 'aim';
-      S.aim = null;
+      S.aim = null; K.cheer.defence();
       K.hint('던질 곳을 골라요 👉 던지기!');
       K.later(10000, () => { if (K.G.phase === 'aim') doThrow(); });
     }
@@ -113,7 +113,7 @@
     const G = K.G;
     G.phase = 'pitch';
     S.pitcherPose = 'pitch'; S.pitcherT0 = now();
-    K.duckMusic(0.3);
+    K.duckMusic(0.3); if (!G.top) K.cheer.pitching();
     const pc = ++G.pc[G.top ? 'opp' : 'kt'];
     K.hud();
     if (K.talking() || t.super) { /* 다른 말을 하는 중이면 던지는 말은 생략 */ }
@@ -358,7 +358,7 @@
     if (!G || G.over) return;
     G.phase = 'field';
     S.view = 'field';
-    K.stopMusic();
+    if (G.top || !K.cheer.def) K.stopMusic();
     const A = Math.PI / 4;
     let a = spray * A * 0.85;
     const segs = []; let catchBy = null, end = 0, ballAt = 0;      // ballAt: 1루로 던진 공이 닿는 시간

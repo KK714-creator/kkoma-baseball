@@ -18,6 +18,12 @@
     half: [['kt wiz 승리하라', 1391, 1420]],
     win: [['위닝케이티', 2306, 2421]]
   };
+  // KT가 던질 때 이어서 나오는 응원곡
+  const DEF = [['라인업송', 1554, 1653], ['투혼가', 1653, 1740], ['승리하라 kt wiz', 1740, 1824], ['kt wiz 영원하리라', 1824, 1911], ['사랑한다 수원 kt wiz', 1911, 2001],
+    ['으랏차차', 2001, 2129], ['Oh kt wiz', 2129, 2210], ['마법의 성', 2210, 2306], ['위닝케이티', 2306, 2421], ['we are the kt wiz', 2421, 2517], ['승리의 함성', 2517, 2611],
+    ['Passion', 2611, 2722], ['너와 내가 우리가 되어', 2722, 2826], ['Lets go kt wiz', 2826, 2914], ['kt의 승리 위해', 2914, 3021]];
+  let defOn = 0, held = false, quietAt = 0, aimT = 0, order = [];      // defOn: 0 꺼짐, 1 영상, 2 직접 넣은 음악
+  const nextSong = () => { if (!order.length) order = DEF.map((_, i) => i).sort(() => Math.random() - 0.5); return DEF[order.pop()]; };
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let on = true; try { on = localStorage.getItem(LS) !== 'off'; } catch (e) {}
   let yt = null, ready = false, failed = false, seg = null, t0 = 0, wantVol = 90, lastVol = -1;
@@ -43,12 +49,18 @@
   // (아이패드는 소리를 껐다 켜면 영상이 멈출 수 있어서 자리만 바로잡음)
   function start() { locked = false; fix = performance.now(); lastVol = 0; try { if (!iOS) { yt.setVolume(0); yt.mute(); } yt.seekTo(seg[0], true); yt.playVideo(); } catch (e) {} }
   function hide() {
-    req++; seg = null; prep = false; box.classList.remove('on'); tip.hidden = true;
+    req++; seg = null; prep = false; defOn = 0; held = false; box.classList.remove('on'); tip.hidden = true;
     try { if (ready) yt.pauseVideo(); } catch (e) {}      // 화면에서 숨길 때는 항상 멈춤
+  }
+  const small = () => window.innerWidth <= 560 || window.innerHeight < 561;
+  function hold(playing) {                                        // 잠깐 멈춤 (나오던 자리에서 이어짐)
+    quietAt = performance.now(); tip.hidden = true;
+    if (small() && K.G && K.G.phase !== 'aim' && K.G.phase !== 'intro') box.classList.remove('on');
+    if (!held || playing) { held = true; try { if (ready) yt.pauseVideo(); } catch (e) {} }
   }
   function play(s, e, label, vol) {
     if (!on || failed || K.muted()) return false;
-    prep = false; seg = [s, e]; t0 = performance.now(); wantVol = vol || 90;
+    prep = false; defOn = 0; held = false; seg = [s, e]; t0 = performance.now(); wantVol = vol || 90;
     box.classList.add('on');
     if (ready) start();
     return true;
@@ -58,7 +70,20 @@
     if (K.muted()) return hide();
     if (!ready) return;
     try {
-      const st = yt.getPlayerState(), c = yt.getCurrentTime();
+      const st = yt.getPlayerState(), c = yt.getCurrentTime(), G = K.G;
+      if (defOn) {
+        if (!G || G.top || G.over) return hide();
+        // 아이패드·아이폰은 소리를 줄일 수 없어서, 공이 오가거나 해설이 나올 때는 잠깐 멈췄다가 이어서 재생
+        // 휴대폰은 창이 투수와 타구를 가려서, 공이 오가는 동안에는 창도 숨김
+        const calm = G.phase === 'aim' || G.phase === 'intro';
+        if (G.phase !== 'aim') aimT = performance.now();
+        const talk = K.talking() && (G.phase === 'intro' || performance.now() - aimT < 1200);       // 던질 곳을 고를 때는 오래 기다리지 않고 다시 재생
+        if ((iOS && (!calm || talk)) || (small() && !calm)) hold(st === 1);
+        if (calm || !small()) box.classList.add('on');
+        if (performance.now() - quietAt < 500) return;
+        if (held) { held = false; t0 = performance.now(); if (locked) yt.playVideo(); else start(); return; }
+        wantVol = calm ? 55 : 35;
+      }
       tip.hidden = st === 1 || st === 3 || performance.now() - t0 < 2500;
       if (st === 1 && !locked) {
         if (c >= seg[0] - 0.7 && c < Math.min(seg[1], seg[0] + 12)) { locked = true; lastVol = -1; if (!iOS) yt.unMute(); }
@@ -72,7 +97,10 @@
       }
       tip.textContent = '▶ 한 번 눌러주세요';
       if (!locked) return;
-      if (c >= seg[1] - 0.4 || c < seg[0] - 1.5) return hide();
+      if (c >= seg[1] - 0.4 || c < seg[0] - 1.5) {
+        if (!defOn) return hide();
+        const s = nextSong(); seg = [s[1], s[2]]; t0 = performance.now(); return start();       // 한 곡이 끝나면 다음 곡
+      }
       const v = K.talking && K.talking() ? Math.round(wantVol * 0.35) : wantVol;   // 해설이 나올 때는 작게
       if (v !== lastVol) { yt.setVolume(v); lastVol = v; }
     } catch (e) {}
@@ -94,8 +122,22 @@
       const G = K.G, my = ++req;      // 그 사이에 다른 응원이 시작됐으면 재생하지 않음
       return SET.situURL(k).catch(() => null).then(u => { if (K.G !== G || my !== req) return; if (u) { K.stopMusic(); K.playMusic(u, 0.8); } else video(k); });
     },
+    // KT가 던지는 동안 계속. 이미 나오고 있으면 그대로 둠
+    get def() { return !!defOn; },
+    defence() {
+      const G = K.G; if (!G || G.top || G.over || defOn === 1 || (defOn === 2 && K.musicOn())) return;
+      const my = ++req;
+      return SET.situURL('def').catch(() => null).then(u => {
+        if (K.G !== G || G.top || G.over || my !== req) return;
+        if (u) { K.stopMusic(); K.playMusic(u, 0.4); defOn = 2; return; }
+        const s = nextSong(); if (play(s[1], s[2], s[0], 55)) defOn = 1;
+      });
+    },
     // 투구가 시작되면 작게. 아이패드는 영상 소리를 줄일 수 없어서 멈춤. 세로가 짧은 화면도 가리지 않게 멈춤
-    pitching() { if (!seg) return; if (iOS || window.innerHeight < 560) hide(); else wantVol = 40; },
+    pitching() {
+      if (!seg) return;
+      if (defOn) { if (defOn === 1 && (iOS || small()) && K.G.phase !== 'intro') hold(); return; }
+      if (iOS || window.innerHeight < 560) hide(); else wantVol = 40; },
     stop: hide, load
   };
   function video(k) {

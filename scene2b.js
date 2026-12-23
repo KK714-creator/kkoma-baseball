@@ -5,13 +5,13 @@
   const K = window.__K, { S, ctx: g } = K, { cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, drawBall, SCENE } = K.a2;
   const PW = 1344, PH = 756;
   // 그림 속 자세: [왼쪽 끝, 폭, 높이, 발 가운데]
-  const KP = { set: [0, 324, 616, 161], lift: [328, 304, 615, 140], throw: [636, 436, 576, 205], mitt: [1076, 204, 421, 102], side: [1284, 268, 416, 104], ump: [1556, 207, 431, 103], strike: [1767, 236, 446, 132] };
+  const KP = { set: [0, 324, 616, 161], lift: [328, 304, 615, 173], cock: [636, 429, 637, 219], rel: [1069, 401, 635, 266], fol: [1474, 439, 598, 203], mitt: [1917, 204, 421, 102], side: [2125, 268, 416, 104], ump: [2397, 207, 431, 103], strike: [2608, 236, 446, 132] };
   const OP = { stand: [0, 207, 469, 102], stride: [211, 236, 446, 111], hit: [451, 294, 446, 198], finish: [749, 251, 446, 122] };
   const OF = { stand: [108.8, 152.2], stride: [115, 129], hit: [194.7, 129], finish: [133.2, 129] };      // 얼굴 가운데
-  const NUM = { set: [160, 345, 0], lift: [166, 337, 0.03], throw: [205, 300, -0.16] };                   // 등번호 자리
+  const NUM = { set: [160, 345, 0], lift: [180, 340, 0.03], cock: [209, 352, 0], rel: [224, 345, -0.17], fol: [226, 312, -0.2] };                   // 등번호 자리
   const ZN = { x: 663, y: 394, w: 44, h: 49 };          // 스트라이크 존 (홈플레이트 바로 위)
   const PIT = [273, 667, 0.65], BAT = [762, 470, 0.5], CAT = [663, 451, 0.46], UMP = [598, 432, 0.45];   // 서는 자리와 크기
-  const HAND = [400, 384], CONTACT = 125, REACH = [74, 70];      // 공을 놓는 손, 맞기까지 시간, 발에서 방망이 맞는 자리까지
+  const HAND = [378, 345], CONTACT = 125, REACH = [74, 70];      // 공을 놓는 손, 맞기까지 시간, 발에서 방망이 맞는 자리까지
   let ps = 1, px = 0, py = 0;
 
   function layout() {
@@ -80,16 +80,16 @@
       g.translate(m[0] - p[3], m[1] - p[2]); g.rotate(m[2]); g.font = '900 74px "Arial Black","Apple SD Gothic Neo","Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.lineWidth = 9; g.strokeStyle = '#c8102e'; g.strokeText(no, 0, 0); g.fillStyle = '#17181c'; g.fillText(no, 0, 0);
     } });
-    const mix = (a, b, u, A, B) => { one(a, Math.min(1, 2 - 2 * u), ...(A || [])); one(b, Math.min(1, 2 * u), ...(B || [])); };
+    const hold = (n, x, y, dx, dy, z) => { if (e < 740) drawBall([PIT[0] + dx + (x - KP[n][3]) * PIT[2] * z, PIT[1] + dy + (y - KP[n][2]) * PIT[2] * z, 13], () => null); };       // 던지기 전까지는 공이 손에
     dark(PIT[0], PIT[1] - 2, 118, 0.3);
-    if (e < 0) return one('set', 1, 0, 1.5 * Math.sin(t / 330));
-    if (e < 170) return one('set', 1, 0, 6 * e / 170);
-    if (e < 250) return mix('set', 'lift', (e - 170) / 80);
-    if (e < 700) return one('lift', 1, -9 * Math.sin((e - 250) / 450 * Math.PI / 2), 0, -0.07 * (e - 250) / 450);
-    if (e < 760) { const u = (e - 700) / 60; return one('throw', 1, 14 * (1 - u), 4 * u, 0.1 * (1 - u)); }        // 휙!
-    if (e < 1560) return one('throw', 1, 0, 4, 0.035 * cl((e - 740) / 200, 0, 1));
-    if (e < 1650) return mix('throw', 'set', (e - 1560) / 90, [0, 4, 0.035]);
-    one('set', 1, 0, 1.5 * Math.sin(t / 330));
+    if (e < 0 || e > 1520) return one('set', 1, 0, 1.5 * Math.sin(t / 330));
+    if (e < 190) return one('set', 1, 0, 7 * ease(e / 190), 0, 1 - 0.012 * ease(e / 190));
+    if (e < 520) { const u = (e - 190) / 330, o = 1 - Math.pow(1 - u, 3); return one('lift', 1, 5 * o, 7 * (1 - o) - 5 * Math.sin(u * Math.PI), 0.04 * o); }       // 다리를 들고
+    if (e < 680) { const u = (e - 520) / 160, x = lp(12, -2, u), y = lp(2, -5, u), z = lp(1, 0.98, u); one('cock', 1, x, y, 0, z); return hold('cock', 384, 214, x, y, z); }       // 크게 내디디며 팔을 젖히고
+    if (e < 775) { const x = 39, y = -10, z = 0.97; one('rel', 1, x, y, 0, z); return hold('rel', 371, 136, x, y, z); }       // 휙!
+    const u = cl((e - 775) / 170, 0, 1), o = 1 - Math.pow(1 - u, 3), k = cl((e - 1400) / 120, 0, 1);
+    if (k > 0) return one('set', 1, -9 * (1 - k) * (1 - k), 6 * (1 - k));       // 다시 바로 서요
+    one('fol', 1, lp(8, -7, o), -12 + 5 * Math.sin(u * Math.PI), lp(0.06, -0.01, o), 0.965);       // 팔을 내리고 몸을 숙여요
   }
 
   // ---------- 포수와 심판 ----------

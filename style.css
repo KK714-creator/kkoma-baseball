@@ -66,7 +66,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 #banTop{font-size:16px;color:#ffd23f;font-weight:800;letter-spacing:2px}
 #banMain{font-size:clamp(28px,5vw,46px);font-weight:900}
 #banSub{font-size:16px;opacity:.9}
-#pop{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(44px,9vw,96px);font-weight:900;font-style:italic;color:#ffd23f;-webkit-text-stroke:3px #3a1a00;text-shadow:0 6px 0 #c24d00,0 10px 20px rgba(0,0,0,.5);opacity:0;transform:scale(.3)}
+#pop{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(44px,9vw,96px);font-weight:900;font-style:italic;color:#ffd23f;-webkit-text-stroke:3px #3a1a00;paint-order:stroke fill;text-shadow:0 6px 0 #c24d00,0 10px 20px rgba(0,0,0,.5);opacity:0;transform:scale(.3)}
 #pop.on{animation:pop 1.3s ease-out forwards}
 #pop.blue{color:#8fe3ff;text-shadow:0 6px 0 #1b5fa8,0 10px 20px rgba(0,0,0,.5)}
 #pop.red{color:#ff8a8a;text-shadow:0 6px 0 #9a1a1a,0 10px 20px rgba(0,0,0,.5)}
@@ -288,13 +288,13 @@ body.endView #cheerTV{top:calc(env(safe-area-inset-top) + 76px)}
 @media (max-height:560px) and (min-width:561px){#runs{top:150px}body.tvOn #runs{left:276px}}
 
 /* ---------- 받은 그림: 버튼 아이콘(art/icons), 표정(art/mood), 시작·결과 화면 ---------- */
-.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224e) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
+.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224f) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
 #swingBtn .ic,#throwBtn .ic{width:1.5em;height:1.5em;margin:-.1em 0 -.12em}
 .subBtn .ic{width:1.42em;height:1.42em;margin:-.12em 0 -.14em}
 #muteBtn .ic,#fsBtn2 .ic{width:34px;height:34px;margin:0;display:block}
 #muteBtn,#fsBtn2{display:grid;place-items:center;padding:0}
 .setAudio .ic,.setOrd .ic{margin:0}
-#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224e) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
+#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224f) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes moodIn{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
 body.flat #start{background:linear-gradient(rgba(5,20,50,.02),rgba(5,20,50,.16) 45%,rgba(5,20,50,.34))}
 body.flat #result{background:none}
@@ -310,7 +310,7 @@ body.flat #resSub{font-weight:800}
 #game.aimView:has(#camBox.on) #hint{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 224px);max-width:calc(100% - 24px)}
 #game.aimView:has(#camBox.on) #cmt,#game.aimView:has(#camBox.on) #cmt.on{left:50%;transform:translateX(-50%)}
 #banner.on~#pitchUI,#banner.on~#sideBtns{opacity:0;pointer-events:none}
-body.tvOn #pop{top:142px}
+body.tvOn #pop{top:154px}
 }
 /* 작은 휴대폰: 시작 화면이 한 화면에 다 들어가고, 결과 버튼이 한 줄에 */
 @media (max-width:374px){#result .row{flex-wrap:nowrap;gap:10px}#result .big{padding:12px 20px;font-size:20px;white-space:nowrap}}
@@ -323,3 +323,15 @@ body.tvOn #pop{top:142px}
 #start .diff button{padding:8px 7px;font-size:15px;min-height:44px;min-width:44px;white-space:nowrap}
 #start #startBtn{padding:8px 14px;font-size:18px;min-height:52px;white-space:nowrap}
 }
+/* KT가 던질 때 응원 창이 켜져 있으면: 눕힌 휴대폰에서는 안내 글과 해설이 창 아래 한 줄을 번갈아 씀 */
+@media (max-height:560px) and (min-width:561px){
+body.tvOn #game.aimView #bcard{display:none}
+body.tvOn #game.aimView #hint,body.tvOn #game.aimView #cmt,body.tvOn #game.aimView #cmt.on{left:calc(env(safe-area-inset-left) + 12px);top:auto;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:none;max-width:252px;box-sizing:border-box}
+body.tvOn #game.aimView:has(#cmt.on) #hint{opacity:0}
+body.tvOn #game.introView #sideBtns{display:none}
+}
+#inTop{word-break:keep-all}
+@media (max-width:560px){#inTop{font-size:13px;letter-spacing:-.5px}body.tvOn #game.aimView:has(#cmt.on) #hint{opacity:0}}
+@media (max-height:560px) and (min-width:561px){#game.aimView #pop{left:0;right:372px;font-size:clamp(32px,5vw,46px)}}
+/* 세로 휴대폰: 응원 창을 좁혀서(유튜브 최소 크기 200) 타자와 스트라이크 칸이 보이게 */
+@media (max-width:560px){#cheerTV{width:212px}#cheerTV iframe{width:200px}body.endView #cheerTV{margin-left:-106px}}

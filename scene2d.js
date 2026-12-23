@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224e';
+  const BW = 1671, BH = 941, V = '?v=1224f';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -22,7 +22,7 @@
     bunt_arm: ['bat_bunt_arm', 478, 449, 579, 195]
   };
   const ZN = { x: 945, y: 530, w: 118, h: 138 };       // 스트라이크 존: 가운데와 반쪽 크기
-  const REL = [877, 356];                              // 투수가 공을 놓는 곳
+  const REL = [894, 326];                              // 투수가 공을 놓는 곳
   const CONTACT = 125, FREEZE = 60;                    // 누른 뒤 맞기까지, 맞은 순간 느려짐 (1/1000초)
   const FOOT = [505, 900];                             // 타자 발 가운데
   const I = {};
@@ -71,8 +71,9 @@
 
   // ---------- 투수 (상대 팀마다 색이 다른 그림 세 장) ----------
   // 세 장은 같은 크기·같은 자리로 잘라서 발 위치가 이어져요. 발 가운데 = 그림의 (190, 416)
-  const PK = ['set', 'lift', 'throw'], PIT = {}, PS = 0.5, MOUND = [945, 478];
-  const PF = { set: [0.67, 187.5, 138, 0], lift: [0.67, 185.5, 140, 0], throw: [0.56, 225, 154.7, 0.12] };       // 그림마다 얼굴이 놓일 자리 [크기, x, y, 기울기]
+  const PK = ['set', 'lift', 'cock', 'rel', 'fol'], PIT = {}, PS = 0.5, MOUND = [945, 478];           // 서기, 다리 들기, 팔 젖히기, 공 놓기, 던진 뒤
+  const PF = { set: [0.67, -2.5, -278, 0], lift: [0.67, -10, -276, 0], cock: [0.6, 12, -298, -0.03], rel: [0.606, 45, -296, 0.06], fol: [0.61, 64, -282, 0.05] };       // 그림마다 얼굴이 놓일 자리 [크기, 발에서 x, y, 기울기]
+  const PH = { cock: [-96, -273], rel: [-98, -300] };        // 공을 쥔 손의 자리
   const pitFace = () => (oppIdx() * 2 + 1) % 9;
   function pitcherArt() {
     const i = Math.max(0, TEAMS.findIndex(x => K.OPP && x.name === K.OPP.name));
@@ -87,19 +88,29 @@
     const F = pitFace(), e = S.pitcherPose === 'pitch' ? t - S.pitcherT0 : -1, one = (k, al, dx, dy, rot, z) => {
       if (al <= 0) return;
       g.save(); g.globalAlpha = al; g.translate(MOUND[0] + (dx || 0), MOUND[1] + (dy || 0)); g.rotate(rot || 0); g.scale(PS * (z || 1), PS * (z || 1));
-      g.drawImage(p[k], -190, -416);
-      if (F === 5) { const s = sheet('pitcher/skin_' + k); if (s) g.drawImage(s, -190, -416); }
-      const q = PF[k]; face(1, F, q[0], q[1] - 190, q[2] - 416, q[3]); g.restore();
+      g.drawImage(p[k], -210, -428);
+      if (F === 5) { const s = sheet('pitcher/skin_' + k); if (s) g.drawImage(s, -210, -428); }
+      const q = PF[k]; face(1, F, q[0], q[1], q[2], q[3]);
+      if (PH[k] && e < 740) drawBall([PH[k][0], PH[k][1], 12], () => null);                      // 던지기 전까지는 공이 손에
+      g.restore();
     };
-    const mix = (a, b, u, A, B) => { one(a, Math.min(1, 2 - 2 * u), ...(A || [])); one(b, Math.min(1, 2 * u), ...(B || [])); };
-    if (e < 0) return one('set', 1, 0, Math.sin(t / 330) * 0.8);
-    if (e < 170) return one('set', 1, 0, 3 * e / 170);                                     // 살짝 앉았다가
-    if (e < 250) return mix('set', 'lift', (e - 170) / 80);                                // 다리를 들고
-    if (e < 660) return one('lift', 1, -5 * Math.sin((e - 250) / 410 * Math.PI / 2), 0, -0.05 * (e - 250) / 410);   // 뒤로 힘을 모은 뒤
-    if (e < 740) { const u = (e - 660) / 80; return mix('lift', 'throw', u, [-5 + 12 * u, 0, -0.05 + 0.1 * u], [0, 4 * u, -0.06 * (1 - u), 1 + 0.06 * u]); }   // 던져요
-    if (e < 1560) return one('throw', 1, 0, 4, 0.03 * cl((e - 740) / 200, 0, 1), 1.06);
-    if (e < 1650) return mix('throw', 'set', (e - 1560) / 90, [0, 4, 0.03, 1.06]);
-    one('set', 1, 0, Math.sin(t / 330) * 0.8);
+    const idle = () => one('set', 1, 0, Math.sin(t / 330) * 0.8);
+    if (e < 0 || e > 1520) return idle();
+    if (e < 190) return one('set', 1, 0, 4 * ease(e / 190), 0, 1 - 0.012 * ease(e / 190));       // 살짝 앉았다가
+    if (e < 520) { const u = (e - 190) / 330, o = 1 - Math.pow(1 - u, 3); return one('lift', 1, -3 * o, 4 * (1 - o) - 3 * Math.sin(u * Math.PI), -0.045 * o); }      // 다리를 들고
+    if (e < 680) { const u = (e - 520) / 160; return one('cock', 1, lp(-9, 3, u), lp(-3, 6, u), lp(-0.05, 0.02, u), lp(1, 1.045, u)); }      // 크게 내디디며 팔을 젖히고
+    if (e < 775) { const u = cl((e - 680) / 60, 0, 1); return one('rel', 1, lp(-4, 2, u), 7, lp(-0.05, 0.03, u), 1.06); }                     // 휙!
+    const u = cl((e - 775) / 170, 0, 1), o = 1 - Math.pow(1 - u, 3), k = cl((e - 1400) / 120, 0, 1);
+    if (k > 0) return one('set', 1, 26 * (1 - k) * (1 - k), 5 * (1 - k));                                                                       // 다시 바로 서요
+    one('fol', 1, lp(-6, 1, o), 8 + 3 * Math.sin(u * Math.PI), lp(-0.07, 0.015, o), 1.07);                              // 팔이 몸 앞으로 내려와요
+    if (u < 1) swish([-104, -318], [40, -330], [112, -112], 0.75 * (1 - u), u);
+  }
+  // 팔이 지나간 자국 (발에서 잰 그림 좌표: 처음, 굽은 점, 끝)
+  function swish(a, c, b, al, u) {
+    g.save(); g.translate(MOUND[0], MOUND[1] + 8); g.scale(PS * 1.07, PS * 1.07); g.lineCap = 'round';
+    const at = v => [(1 - v) * (1 - v) * a[0] + 2 * v * (1 - v) * c[0] + v * v * b[0], (1 - v) * (1 - v) * a[1] + 2 * v * (1 - v) * c[1] + v * v * b[1]];
+    for (let i = 0; i < 14; i++) { const v = lp(u * 0.8, 1, i / 14), p = at(v), q = at(Math.min(1, v + (1 - u * 0.8) / 14)); g.strokeStyle = `rgba(255,255,255,${al * (0.15 + 0.85 * i / 14)})`; g.lineWidth = 4 + 20 * i / 14; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
+    g.restore();
   }
 
   function layout() {
@@ -114,7 +125,7 @@
   // 공이 날아갈 자리 (경기 계산의 미터 좌표 → 그림 좌표)
   const target = b => [ZN.x + b.to[0] / 0.27 * ZN.w, ZN.y - (b.to[1] - 0.8) / 0.33 * ZN.h];
   function flight(b, k) {                               // k: 0 = 투수 손, 1 = 홈플레이트
-    const to = target(b), e = Math.pow(Math.max(0, k), 1.9);
+    const to = target(b), v = Math.max(0, k), e = 0.26 * v + 0.74 * Math.pow(v, 2.15);          // 손에서 바로 떠나고, 가까워질수록 빨라짐
     return [lp(REL[0], to[0], e), lp(REL[1], to[1], e) - Math.sin(cl(k, 0, 1) * Math.PI) * 26, lp(6, 43, e)];
   }
   function drawBall(p, tail, gold) {
@@ -764,9 +775,9 @@
   // 타자가 설 자리: 응원가 창, 이름표, 버튼에 가리지 않는 곳 [발 x, 발 y, 키]
   const spot = { key: '', v: null };
   function introSpot(W, H) {
-    const el = K.$('intro'), key = [W, H, el.offsetLeft, el.offsetTop, el.offsetWidth, K.cheer.on && K.G.top].join();
+    const el = K.$('intro'), key = [W, H, el.offsetLeft, el.offsetTop, el.offsetWidth, tvOn()].join();
     if (spot.key === key) return spot.v;
-    const tv = K.cheer.on && K.G.top, pl = el.offsetWidth ? [el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth] : [0, H - 120, W * 0.4];
+    const tv = tvOn(), pl = el.offsetWidth ? [el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth] : [0, H - 120, W * 0.4];
     let x, y, h;
     if (H < 561 && W > H) {                             // 휴대폰 가로: 창이 켜지면 창 오른쪽, 아니면 왼쪽 빈 곳
       if (tv) { x = 276 + (W - 130 - 276) * 0.5; y = pl[1] - 6; h = y - 88; } else { x = Math.min(276, pl[0]) * 0.54; y = H - 14; h = y - 100; }
@@ -803,6 +814,7 @@
 
   // ---------- 화면 고르기 ----------
   // 그림이 다 온 화면만 2D로. 부를 때마다 다음 화면에 쓸 그림도 미리 불러 둠
+  const tvOn = () => K.G.top ? !!K.cheer.on : document.body.classList.contains('tvOn');       // 응원 창 자리를 비워 둘지
   function usable(view) {
     if (view === 'menu' || view === 'result' || view === 'pitch') { const s = SCENE[view]; return !left && !!s && s.ok(); }
     if (!K.G || !K.OPP) return false;
