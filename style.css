@@ -200,3 +200,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 .setMany{background:#fff6d6;border:2px solid #ffd23f;border-radius:14px;padding:12px 14px;margin:0 0 12px}.setMany p{margin:8px 0 0;font-size:15px;line-height:1.5;color:#3b3b3b}.setMany .many:empty{display:none}.setMany .many{font-weight:800}
 .setMany .fileBtn{display:inline-block;min-height:46px;line-height:30px}
 .songRow{margin-left:46px;background:#f8fafc}.songRow .setFields b{font-size:15px;overflow-wrap:anywhere}.songRow .setAudio{width:auto;grid-template-columns:auto auto}
+
+/* ---------- 2D 타석 화면: 응원 영상 창이 타자를 가리지 않게 오른쪽으로 ---------- */
+@media (min-height:561px) and (min-width:700px){body.art2d #cheerTV{left:auto;right:calc(env(safe-area-inset-right) + 12px)}}
+
+/* ---------- 휴대폰 세로: 투수 칸이 점수를, 번트 버튼이 타자 칸을 가리지 않게 ---------- */
+@media (max-width:560px){#pcard{top:calc(env(safe-area-inset-top) + 76px);right:calc(env(safe-area-inset-right) + 8px);min-width:0}#cmt{top:calc(env(safe-area-inset-top) + 136px)}#bcard{min-width:0;max-width:116px;padding:6px;column-gap:6px}#bcard .pos{width:32px;height:32px}#bName{font-size:15px;white-space:nowrap}#bInfo{display:none}#pad{right:calc(env(safe-area-inset-right) + 146px)}#song{max-width:96px}}

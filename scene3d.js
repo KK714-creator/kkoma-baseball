@@ -384,6 +384,11 @@
   function render(t, view) {
     const G = K.G;
     ctx.clearRect(0, 0, K.W, K.H);
+    if (G && K.art2d && K.art2d.usable(view)) {      // KT 타석은 2D 그림으로 (3D는 쉬게 함)
+      K.art2d.draw(t); setBall(null); trailPts.length = 0; lastView = '2d';
+      flash(t); drawParts(t);
+      return;
+    }
     crowdAndBoard(t);
     zone.visible = false; trailMesh.visible = false;
     fxReset();

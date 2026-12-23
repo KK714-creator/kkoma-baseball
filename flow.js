@@ -314,7 +314,7 @@
     if (res.super) { S.superHR = now(); S.shakeUntil = now() + 900; K.call(true, 'superhit'); }
     else K.call(true, res.t === 'hr' ? ['big1', 'big2'] : ['hit1', 'hit2', 'hit3', 'hit4']);
     S.ball = { mode: 'launch', t0: now(), from: b.to, spray, up: res.t === 'ground' ? -0.3 : 1 };
-    setTimeout(() => playInField(res, spray), 380);
+    setTimeout(() => playInField(res, spray), K.art2d && K.G.top && K.art2d.ready ? 620 : 380);   // 2D 타석에서는 마무리 자세까지 보여 줌
   }
 
   // ---------- 타구 → 수비 화면 ----------
