@@ -3,34 +3,28 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224c';
+  const BW = 1671, BH = 941, V = '?v=1224d';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
     bg: ['bg', 0, 0, BW, BH], ball: ['ball', 0, 0, 94, 94],
-    // 타자: 몸과 팔+방망이를 따로 (stand → step1~4 → stride 는 발 내딛기, hit → turn1~4 → finish 는 몸 돌리기)
-    stand_body: ['bat_stand_body', 182, 23, 446, 909],
-    step1: ['bat_step1', 183, 23, 454, 907],
-    step2: ['bat_step2', 183, 23, 460, 907],
-    step3: ['bat_step3', 185, 23, 464, 906],
-    step4: ['bat_step4', 180, 23, 475, 906],
-    stride_body: ['bat_stride_body', 175, 23, 485, 908],
-    bat: ['bat_bat', 261, 33, 328, 463],
-    hit_body: ['bat_hit_body', 174, 19, 486, 911],
-    hit_arm: ['bat_hit_arm', 445, 346, 584, 264],
-    turn1: ['bat_turn1', 188, 21, 472, 906],
-    turn2: ['bat_turn2', 200, 23, 459, 903],
-    turn3: ['bat_turn3', 235, 27, 426, 903],
-    turn4: ['bat_turn4', 247, 28, 425, 901],
-    finish_body: ['bat_finish_body', 255, 29, 435, 900],
-    finish_arm: ['bat_finish_arm', 11, 209, 338, 223],
-    bunt_body: ['bat_bunt_body', 195, 92, 475, 813],
-    bunt_arm: ['bat_bunt_arm', 507, 350, 514, 204]
+    // 타자(2등신): 몸과 팔+방망이를 따로. 서기·내딛기는 방망이만, 맞기는 두 팔을, 마무리·번트는 팔+방망이를 떼어 냄
+    stand_body: ['bat_stand_body', 183, 73, 573, 863],
+    stride_body: ['bat_stride_body', 185, 73, 571, 863],
+    bat: ['bat_bat', 282, 88, 287, 390],
+    lag: ['bat_lag', -9, 73, 765, 863],
+    hit_far: ['bat_hit_far', 533, 478, 103, 64],
+    hit_body: ['bat_hit_body', 185, 73, 571, 863],
+    hit_arm: ['bat_hit_arm', 534, 523, 488, 149],
+    finish_body: ['bat_finish_body', 232, 73, 544, 861],
+    finish_arm: ['bat_finish_arm', -32, 287, 415, 228],
+    bunt_body: ['bat_bunt_body', -1, 133, 647, 803],
+    bunt_arm: ['bat_bunt_arm', 478, 449, 579, 195]
   };
   const ZN = { x: 945, y: 530, w: 118, h: 138 };       // 스트라이크 존: 가운데와 반쪽 크기
-  const REL = [896, 312];                              // 투수가 공을 놓는 곳
+  const REL = [877, 356];                              // 투수가 공을 놓는 곳
   const CONTACT = 125, FREEZE = 60;                    // 누른 뒤 맞기까지, 맞은 순간 느려짐 (1/1000초)
-  const FOOT = [405, 900];                             // 타자 발 가운데
+  const FOOT = [505, 900];                             // 타자 발 가운데
   const I = {};
   let left = Object.keys(ART).length, sc = 1, ox = 0, oy = 0, parts = [], lastT = 0, sparkFor = null;
   Object.keys(ART).forEach(k => {
@@ -40,8 +34,8 @@
   });
 
   // ---------- 투수 (상대 팀마다 색이 다른 그림 세 장) ----------
-  // 세 장은 같은 크기·같은 자리로 잘라서 발 위치가 이어져요. 발 가운데 = 그림의 (136, 434)
-  const PK = ['set', 'lift', 'throw'], PIT = {}, PS = 0.47, MOUND = [945, 476];
+  // 세 장은 같은 크기·같은 자리로 잘라서 발 위치가 이어져요. 발 가운데 = 그림의 (190, 416)
+  const PK = ['set', 'lift', 'throw'], PIT = {}, PS = 0.5, MOUND = [945, 478];
   function pitcherArt() {
     const i = Math.max(0, TEAMS.findIndex(x => K.OPP && x.name === K.OPP.name));
     if (!PIT[i]) {
@@ -55,7 +49,7 @@
     const e = S.pitcherPose === 'pitch' ? t - S.pitcherT0 : -1, one = (k, al, dx, dy, rot, z) => {
       if (al <= 0) return;
       g.save(); g.globalAlpha = al; g.translate(MOUND[0] + (dx || 0), MOUND[1] + (dy || 0)); g.rotate(rot || 0); g.scale(PS * (z || 1), PS * (z || 1));
-      g.drawImage(p[k], -136, -434); g.restore();
+      g.drawImage(p[k], -190, -416); g.restore();
     };
     const mix = (a, b, u, A, B) => { one(a, Math.min(1, 2 - 2 * u), ...(A || [])); one(b, Math.min(1, 2 * u), ...(B || [])); };
     if (e < 0) return one('set', 1, 0, Math.sin(t / 330) * 0.8);
@@ -94,7 +88,7 @@
     g.globalAlpha = 1;
   }
   // 휘두를 때 방망이가 공이 오는 자리를 지나도록 팔 각도, 팔 위치, 몸 높이를 정함
-  const GRIP = [725, 490], TIP = [985, 558], SA = { of: null, deg: 0, dx: 0, q: 1, l: 0, hit: [930, 543] };
+  const GRIP = [672, 557], TIP = [995, 645], SA = { of: null, deg: 0, dx: 0, q: 1, l: 0, hit: [930, 543] };
   function swingPt(p, deg) {                            // 맞는 순간, 방망이 위의 점이 놓이는 자리
     const P = PIV.hit_arm, c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), x = P[0] + SA.dx + (p[0] - P[0]) * c - (p[1] - P[1]) * n, y = P[1] + (p[0] - P[0]) * n + (p[1] - P[1]) * c;
     return [x - (0.014 + SA.l) * (y - FOOT[1]), FOOT[1] + (y - FOOT[1]) * SA.q];
@@ -103,7 +97,7 @@
     if (SA.of === to) return SA;
     const c = target({ to }), y = c[1] - (miss ? (c[1] > 500 ? 88 : -88) : 0), far = cl((c[0] - 930) * 0.55, -80, 90);
     SA.of = to; SA.l = far * 0.0013; SA.dx = far * 0.2; SA.q = 1 - 0.06 * cl((y - 520) / 120, 0, 1);
-    let a = -34, z = 34, m = 0, p = c;
+    let a = -48, z = 34, m = 0, p = c;
     for (let i = 0; i < 14; i++) {
       m = (a + z) / 2; const g0 = swingPt(GRIP, m), g1 = swingPt(TIP, m), u = cl((c[0] - g0[0]) / (g1[0] - g0[0]), 0, 1.06);
       p = [lp(g0[0], g1[0], u), lp(g0[1], g1[1], u)]; if (p[1] < y) a = m; else z = m;
@@ -187,16 +181,15 @@
   const hot = () => K.G.charge || K.now() < S.hotUntil;
   function smear(a0, a1, al) {
     const C = hot() ? '90,205,255' : '255,248,225', on = hot() ? 1.35 : 1;
-    g.save(); g.translate(500, 430); g.scale(1, 0.42);
+    g.save(); g.translate(520, 560); g.scale(1, 0.36);
     const q = g.createRadialGradient(0, 0, 230, 0, 0, 520);
     q.addColorStop(0, `rgba(${C},0)`); q.addColorStop(0.85, `rgba(${C},${Math.min(1, al * 0.75 * on)})`); q.addColorStop(1, `rgba(255,255,255,${al * 0.2})`);
     g.strokeStyle = q; g.globalAlpha = 0.34 * on; g.lineWidth = 290;
-    for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(0, 0, 375, a0 + (a1 - a0) * i / 6, a1); g.stroke(); }
+    for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(0, 0, 375, a0 + (a1 - a0) * i / 6, a1, a1 < a0); g.stroke(); }
     g.restore();
   }
   // 팔+방망이는 어깨(또는 손)를 중심으로 돌리고, 몸은 발을 중심으로 기울여요
-  const PIV = { bat: [515, 420], hit_arm: [485, 440], finish_arm: [350, 400] };
-  const STEP = ['stand_body', 'step1', 'step2', 'step3', 'step4', 'stride_body'], TURN = ['hit_body', 'turn1', 'turn2', 'turn3', 'turn4', 'finish_body'];
+  const PIV = { bat: [560, 478], hit_arm: [570, 558], hit_far: [570, 558], finish_arm: [335, 482] };
   const D2R = Math.PI / 180, ease = k => k * k * (3 - 2 * k), out3 = k => 1 - Math.pow(1 - k, 3);
   const track = { back: 0, seen: 0, swing: false };
   function lean(l, sy) { g.translate(FOOT[0], FOOT[1]); g.transform(1, 0, -l, sy || 1, 0, 0); g.translate(-FOOT[0], -FOOT[1]); }
@@ -217,36 +210,39 @@
   }
   function standing(b, t, lift, deg, l) {
     g.save(); lean((l || 0) + (1 - lift) * 0.003 * Math.sin(t / 620), 1 + (1 - lift) * 0.004 * Math.sin(t / 330));
-    put(STEP[Math.round(cl(lift, 0, 1) * 5)]); arm('bat', deg == null ? (1 - lift) * waggle(t) - 4 * lift : deg); g.restore();
+    g.translate(-34 * (1 - lift), 0); put(lift < 0.3 ? 'stand_body' : 'stride_body'); arm('bat', deg == null ? (1 - lift) * waggle(t) - 4 * lift : deg); g.restore();
   }
   // 휘두르기: s = 버튼을 누른 뒤 흐른 시간
   function swinging(b, t, s) {
     if (s < 88) {
       const T0 = S.swingT0, l0 = liftAt(b, T0), r0 = (1 - l0) * waggle(T0) - 4 * l0, lift = Math.max(l0, cl(l0 + s / 60, 0, 1));
       if (s < 42) { const u = ease(s / 42); return standing(b, t, lift, lp(r0, -10, u), -0.012 * u); }            // 뒤로 힘 모으기
-      const u = (s - 42) / 46, e = u * u;                                                                       // 방망이가 나오기 시작
-      g.save(); lean(-0.012 + 0.014 * u); put(STEP[Math.round(lift * 5)]); blurArm('bat', -10 + 92 * e, 20 * u, 26 * e, 18 * e); g.restore();
+      const u = (s - 42) / 46;                                                                                  // 방망이가 몸 뒤로 눕고, 두 손이 앞으로 나옴
+      g.save(); lean(-0.012 + 0.014 * u);
+      if (u < 0.35) { g.translate(-34 * (1 - lift), 0); put('stride_body'); blurArm('bat', -10 - 90 * u, -10, 0, 0); } else put('lag');
+      g.restore(); return;
+    }
+    if (s < CONTACT) {                                  // 우리 쪽을 지나 앞으로 휘둘러 맞는 자리까지
+      const u = (s - 88) / 37, d = 62 * (1 - u) + SA.deg * u;
+      g.save(); lean(lp(0.002, 0.014 + SA.l, u), lp(1, SA.q, u)); if (d < 24) arm('hit_far', d, SA.dx * u, 0); put('hit_body'); smear(2.7, lp(1.5, 0.3, u), 0.8); blurArm('hit_arm', d, -17 * (1 - u * 0.5), SA.dx * u, 0); g.restore();
       return;
     }
-    if (s < CONTACT) {                                  // 앞으로 휘둘러 맞는 자리까지
-      const u = (s - 88) / 37;
-      smear(-2.3, lp(-1.5, 0.35, u), 0.8);
-      g.save(); lean(lp(0.002, 0.014 + SA.l, u), lp(1, SA.q, u)); put('hit_body'); blurArm('hit_arm', -66 * (1 - u) + SA.deg * u, 17 * (1 - u * 0.5), SA.dx * u, 0); g.restore();
-      return;
+    // 맞은 뒤: 팔은 투수 쪽으로 돌아서 왼쪽 어깨 위로 넘어가고, 몸도 돌아요
+    const f = s - CONTACT, hold = 1 - ease(cl((f - 10) / 60, 0, 1));
+    if (f < 110) smear(0.3, lp(0.2, -2.9, f / 110), 0.65 * (1 - f / 110));                  // 몸 뒤(먼 쪽)로 지나가는 자국
+    g.save();
+    if (f < 66) {
+      const d = SA.deg * hold - 96 * Math.pow(f / 66, 1.5);
+      lean(0.014 + SA.l * hold, lp(1, SA.q, hold)); arm('hit_far', d, SA.dx * hold, 0); put('hit_body'); blurArm('hit_arm', d, -15 * Math.min(1, f / 30), SA.dx * hold, 0);
+    } else {
+      const u = cl((f - 66) / 190, 0, 1), k = cl((f - 66) / 150, 0, 1), pop = Math.sin(k * Math.PI) * (1 - k);
+      lean(-0.02 * pop, 1 - 0.035 * pop + 0.003 * k * Math.sin(t / 330)); g.translate(16 * (1 - out3(k)), 0);
+      blurArm('finish_arm', 13 + 78 * (1 - out3(u)) - 6 * Math.sin(cl((f - 150) / 260, 0, 1) * Math.PI), 13 * Math.max(0, 1 - u / 0.6), 0, 0); put('finish_body');
     }
-    // 맞은 뒤: 팔은 몸 뒤로 돌아서 왼쪽 어깨 위로, 몸은 투수 쪽으로 돌아요
-    const f = s - CONTACT, turn = ease(cl((f - 15) / 120, 0, 1)), n = Math.round(turn * 5), l = (0.014 + SA.l) * (1 - turn), hold = 1 - turn;
-    if (f < 110) smear(-1.9, lp(0.35, -1.2, f / 110), 0.65 * (1 - f / 110));
-    g.save(); lean(l, lp(1, SA.q, hold) + 0.003 * turn * Math.sin(t / 330));
-    if (f < 90) { const a = g.globalAlpha; g.globalAlpha = a * (1 - cl((f - 68) / 22, 0, 1)); blurArm('hit_arm', -112 * Math.pow(f / 90, 1.35) + SA.deg * hold, -15 * Math.min(1, f / 30), 115 * turn + SA.dx * hold, 8 * turn); g.globalAlpha = a; }
-    if (f > 62) {
-      const a = g.globalAlpha, u = cl((f - 62) / 190, 0, 1), deg = 84 * (1 - out3(u)) - 6 * Math.sin(cl((f - 150) / 260, 0, 1) * Math.PI);
-      g.globalAlpha = a * cl((f - 62) / 22, 0, 1); blurArm('finish_arm', deg, -13 * Math.max(0, 1 - u / 0.6), -115 * (1 - turn), -8 * (1 - turn)); g.globalAlpha = a;
-    }
-    put(TURN[n]); g.restore();
+    g.restore();
   }
   // 번트: 무릎을 굽히고 팔을 돌려서 방망이를 공이 오는 높이에 맞춰요
-  const BP = [586, 509], BH1 = [735, 433], BH2 = [999, 384], BF = [519, 902], BREST = [5, 0.975, 0];
+  const BP = [625, 613], BH1 = [733, 544], BH2 = [1004, 498], BF = [319, 912], BREST = [2, 0.98, 0];
   const bunt = { cur: BREST.slice(), last: 0, from: 0, hit: null, aim: null, on: false };
   const buntPt = (p, [deg, q, l]) => {                  // 방망이 위의 점이 자세에 따라 옮겨 간 자리
     const c = Math.cos(deg * D2R), n = Math.sin(deg * D2R), x = BP[0] + (p[0] - BP[0]) * c - (p[1] - BP[1]) * n, y = BP[1] + (p[0] - BP[0]) * n + (p[1] - BP[1]) * c;
@@ -254,7 +250,7 @@
   };
   function buntAim(b) {                                 // 공 살짝 위에 방망이가 오도록 각도 찾기
     const to = target(b), y = to[1] - 24, low = cl((y - 400) / 230, 0, 1), q = 1 - 0.1 * low, l = 0.075 * cl((to[0] - 930) / 100, 0, 1);
-    let a = -8, z = 34;
+    let a = -30, z = 34;
     for (let i = 0; i < 12; i++) {
       const m = (a + z) / 2, p1 = buntPt(BH1, [m, q, l]), p2 = buntPt(BH2, [m, q, l]);
       if (lp(p1[1], p2[1], cl((to[0] - p1[0]) / (p2[0] - p1[0]), 0, 1)) < y) a = m; else z = m;
@@ -301,19 +297,19 @@
     swinging(b, t, s);
   }
   function aura(t) {                                    // 슈퍼 차지: 타자를 감싸는 금빛
-    const p = 0.5 + 0.5 * Math.sin(t / 120), q = g.createRadialGradient(405, 480, 60, 405, 480, 560);
+    const p = 0.5 + 0.5 * Math.sin(t / 120), q = g.createRadialGradient(480, 500, 60, 480, 500, 560);
     q.addColorStop(0, `rgba(255,214,60,${0.55 + p * 0.25})`); q.addColorStop(0.6, `rgba(255,190,0,${0.28 + p * 0.15})`); q.addColorStop(1, 'rgba(255,190,0,0)');
-    g.fillStyle = q; g.fillRect(-200, -90, 1210, 1130);
-    g.save(); g.translate(430, 893); g.scale(1, 0.26);       // 발밑에서 도는 파란 빛 고리
+    g.fillStyle = q; g.fillRect(-100, -70, 1210, 1130);
+    g.save(); g.translate(490, 893); g.scale(1, 0.26);       // 발밑에서 도는 파란 빛 고리
     const w = g.createRadialGradient(0, 0, 60, 0, 0, 400); w.addColorStop(0, 'rgba(60,190,255,.9)'); w.addColorStop(0.7, 'rgba(20,110,255,.7)'); w.addColorStop(1, 'rgba(40,130,255,0)'); g.fillStyle = w; g.beginPath(); g.arc(0, 0, 400, 0, 7); g.fill();
     for (const [r, n, v, lw] of [[330, 3, 1, 26], [245, 5, -1.6, 18]]) for (let i = 0; i < n; i++) { const a = t / 420 * v + i * Math.PI * 2 / n; g.strokeStyle = i % 2 ? '#7fe0ff' : '#e8fbff'; g.lineWidth = lw * (1 + 0.3 * p); g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, r, a, a + Math.PI * 1.35 / n); g.stroke(); }
     g.restore();
     for (let i = 0; i < 9; i++) {                       // 고리에서 솟는 빛기둥
-      const u = (t / 620 + i * 0.37) % 1, a = i * 2.4, X = 430 + Math.cos(a) * 320, Y = 893 + Math.sin(a) * 80, h = 190 * Math.sin(u * Math.PI), l = g.createLinearGradient(0, Y - h, 0, Y);
+      const u = (t / 620 + i * 0.37) % 1, a = i * 2.4, X = 490 + Math.cos(a) * 320, Y = 893 + Math.sin(a) * 80, h = 190 * Math.sin(u * Math.PI), l = g.createLinearGradient(0, Y - h, 0, Y);
       l.addColorStop(0, 'rgba(120,225,255,0)'); l.addColorStop(1, 'rgba(150,235,255,.8)'); g.fillStyle = l; g.fillRect(X - 8, Y - h, 16, h);
     }
     for (let i = 0; i < 18; i++) {
-      const u = (t / 900 + i / 18 * 7.3) % 1, x = 405 + Math.sin(i * 2.4) * 290 + Math.sin(t / 200 + i) * 14;
+      const u = (t / 900 + i / 18 * 7.3) % 1, x = 480 + Math.sin(i * 2.4) * 290 + Math.sin(t / 200 + i) * 14;
       g.globalAlpha = 1 - u; g.fillStyle = i % 2 ? '#fff3a0' : '#ffb300'; g.beginPath(); g.arc(x, 900 - u * 860, 11 * (1 - u * 0.5), 0, 7); g.fill();
     }
     g.globalAlpha = 1;
@@ -364,7 +360,7 @@
       const q = g.createRadialGradient(x, y, 90, x, y, 900);
       q.addColorStop(0, `rgba(8,10,44,${0.3 * on})`); q.addColorStop(0.35, `rgba(8,10,44,${0.62 * on})`); q.addColorStop(1, `rgba(4,4,26,${0.82 * on})`);
       g.fillStyle = q; g.fillRect(-1500, -2500, 5000, 5000);
-      glow(405, 470, 640, sup ? '255,190,40' : '255,236,170', 0.34 * on);                                    // 타자 뒤의 빛
+      glow(480, 490, 640, sup ? '255,190,40' : '255,236,170', 0.34 * on);                                    // 타자 뒤의 빛
     }
     const ln = cl(d / 90, 0, 1) * (1 - cl((d - h) / 200, 0, 1));
     if (ln > 0) {                                       // 집중선
@@ -390,7 +386,7 @@
     const a = 1 - cl((d - h - 260) / 200, 0, 1), k = d - 90;
     if (k > 0 && a > 0) {
       g.globalAlpha = a; const w = 0.05 * Math.sin(d / 45) * cl(1 - k / 500, 0, 1), up = 26 * cl((d - h) / 300, 0, 1);
-      bang(724, 226 - up, back(k / 170) * 0.94, 0.2 + w); if (sup) bang(836, 250 - up, back((k - 70) / 170) * 0.84, 0.3 - w);
+      bang(792, 214 - up, back(k / 170) * 0.94, 0.2 + w); if (sup) bang(902, 240 - up, back((k - 70) / 170) * 0.84, 0.3 - w);
       g.globalAlpha = 1;
     }
   }
@@ -469,11 +465,11 @@
   const FW = 1344, FH = 756, TALL = 264;                // 그림 크기, 팀 그림 속 선수의 서 있는 키
   // 팀 그림(art/field) 속 자세: [왼쪽 끝, 폭, 높이, 발 가운데, 글러브나 손의 자리]
   const FP = {
-    ready: [0, 137, 231, 69, 88, 170], run1: [141, 187, 256, 90, 164, 85], run2: [332, 179, 259, 94, 51, 150], up: [515, 176, 293, 96, 150, 30],
-    throw: [695, 147, 245, 80, 13, 45], r1: [846, 191, 263, 95], r2: [1041, 194, 263, 96], catch: [1239, 195, 197, 74, 171, 87]
+    ready: [0, 173, 216, 86, 106, 163], run1: [177, 221, 231, 118, 196, 94], run2: [402, 213, 234, 114, 62, 152], up: [619, 205, 272, 117, 176, 32],
+    throw: [828, 177, 230, 108, 15, 50], r1: [1009, 228, 227, 122], r2: [1241, 227, 227, 120], catch: [1472, 280, 232, 100, 247, 134]
   };
   // 등장 그림(art/intro) 속 자세: [왼쪽 끝, 폭, 높이, 발 가운데]
-  const IP = { stand: [0, 311, 669, 172], walk1: [315, 353, 667, 192], walk2: [672, 320, 669, 194] };
+  const IP = { stand: [0, 349, 579, 183], walk1: [353, 398, 577, 212], walk2: [755, 340, 578, 205] };
   const SH = {};                                        // 불러온 그림들 (처음 쓸 때 한 번만 불러옴)
   function sheet(path) {
     if (!SH[path]) { const s = SH[path] = {}; const im = new Image(); im.onload = () => { s.im = im; }; im.onerror = () => setTimeout(() => { delete SH[path]; }, 4000); im.src = `art/${path}.webp${V}`; }
@@ -656,7 +652,7 @@
     const c = ground(v.x, v.z), W = K.W, H = K.H, n = Math.max(38, Math.min(76, W * 0.075)), k = d < 170 ? 2.1 - 1.1 * back(d / 170) : 1;
     g.save(); g.font = `italic 900 ${n}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const w = g.measureText(v.text).width, X = cl(W / 2 + (c[0] - cam.x) * cam.z + 46 * cam.z, 14, W - w - 18), Y = cl(H / 2 + (c[1] - cam.y) * cam.z + n * 0.75, H * 0.3, H * 0.7);
-    g.globalAlpha = 1 - cl((d - 1250) / 250, 0, 1); g.translate(X + w / 2, Y); g.scale(k, k); g.rotate(-0.05); g.translate(-w / 2, 0);
+    g.globalAlpha = 1 - cl((d - 1250) / 250, 0, 1); const half = Math.min(W / 2, w * k / 2 + n * 0.25 * k); g.translate(cl(X + w / 2, half, W - half), Y); g.scale(k, k); g.rotate(-0.05); g.translate(-w / 2, 0);
     const q = g.createLinearGradient(0, -n / 2, 0, n / 2), good = v.good; q.addColorStop(0, good ? '#fff7a8' : '#fff'); q.addColorStop(1, good ? '#ff9a1f' : '#5fc4ff');
     g.lineWidth = n * 0.3; g.strokeStyle = '#fff'; g.strokeText(v.text, 0, 0); g.lineWidth = n * 0.2; g.strokeStyle = good ? '#8a2a00' : '#0b2f7a'; g.strokeText(v.text, 0, 0); g.fillStyle = q; g.fillText(v.text, 0, 0); g.restore();
   }
@@ -737,7 +733,7 @@
     const W = K.W, H = K.H, im = introArt(), N = S.intro, e = Math.max(0, t - N.t0), u = cl(e / N.walk, 0, 1), s = u * (2 - u) * 0.35 + u * 0.65;
     const [X, Y, HT] = introSpot(W, H), z = Math.max(W / BW, H / BH) * (W > H ? 1.14 : 1), room = BW * z - W;
     g.save(); g.translate(-room * lp(0.3, 0.56, s), H - BH * z); g.scale(z, z); put('bg'); crowd(null, t); g.restore();       // 배경도 같이 흘러감
-    const k = HT / 669 * lp(0.74, 1, s), x = lp(-HT * 0.24, X, s), y = lp(Y - H * 0.07, Y, s), a = e - N.walk;
+    const k = HT / 600 * lp(0.74, 1, s), x = lp(-HT * 0.24, X, s), y = lp(Y - H * 0.07, Y, s), a = e - N.walk;
     let key = 'stand', up = 0, rot = 0, sy = 1;
     if (u < 1) {                                        // 방망이를 메고 성큼성큼
       const p = e / 290; key = Math.floor(p) % 2 ? 'walk2' : 'walk1'; up = Math.sin((p % 1) * Math.PI) * 12; rot = Math.sin(p * Math.PI / 2) * 0.014;
@@ -749,7 +745,7 @@
     g.fillStyle = 'rgba(50,25,10,.38)'; g.beginPath(); g.ellipse(x, y - 4 * k, 158 * k, 26 * k, 0, 0, 7); g.fill();
     const p = IP[key]; g.save(); g.translate(x, y - up * k); g.rotate(rot); g.scale(k, k * sy); g.drawImage(im, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]); g.restore();
     if (a > 60 && a < 760) {                            // 헬멧이 반짝
-      const v = (a - 60) / 700, r = 62 * k * Math.sin(v * Math.PI), cx = x + (113 - IP.stand[3]) * k, cy = y - 622 * k * sy;
+      const v = (a - 60) / 700, r = 62 * k * Math.sin(v * Math.PI), cx = x + (112 - IP.stand[3]) * k, cy = y - 540 * k * sy;
       g.save(); g.translate(cx, cy); g.rotate(v * 1.2); g.fillStyle = '#fff'; g.beginPath();
       for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, d = i % 2 ? r * 0.16 : r; g.lineTo(Math.cos(q) * d, Math.sin(q) * d); } g.fill(); g.restore();
     }
