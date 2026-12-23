@@ -3,18 +3,32 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1223b';
+  const BW = 1671, BH = 941, V = '?v=1223c';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
-    bg: ['bg', 0, 0, BW, BH], stand: ['bat_stand', 92, 23, 446, 909], stride: ['bat_stride', 85, 23, 485, 908],
-    hit: ['bat_hit', 84, 19, 855, 911], finish: ['bat_finish', -79, 29, 679, 900],
-    ball: ['ball', 0, 0, 94, 94]
+    bg: ['bg', 0, 0, BW, BH], ball: ['ball', 0, 0, 94, 94],
+    // 타자: 몸과 팔+방망이를 따로 (stand → step1~4 → stride 는 발 내딛기, hit → turn1~4 → finish 는 몸 돌리기)
+    stand_body: ['bat_stand_body', 182, 23, 446, 909],
+    step1: ['bat_step1', 183, 23, 454, 907],
+    step2: ['bat_step2', 183, 23, 460, 907],
+    step3: ['bat_step3', 185, 23, 464, 906],
+    step4: ['bat_step4', 180, 23, 475, 906],
+    stride_body: ['bat_stride_body', 175, 23, 485, 908],
+    bat: ['bat_bat', 261, 33, 328, 463],
+    hit_body: ['bat_hit_body', 174, 19, 486, 911],
+    hit_arm: ['bat_hit_arm', 445, 346, 584, 264],
+    turn1: ['bat_turn1', 188, 21, 472, 906],
+    turn2: ['bat_turn2', 200, 23, 459, 903],
+    turn3: ['bat_turn3', 235, 27, 426, 903],
+    turn4: ['bat_turn4', 247, 28, 425, 901],
+    finish_body: ['bat_finish_body', 255, 29, 435, 900],
+    finish_arm: ['bat_finish_arm', 11, 209, 338, 223]
   };
   const ZN = { x: 945, y: 530, w: 118, h: 138 };       // 스트라이크 존: 가운데와 반쪽 크기
   const HITP = [1000, 540], REL = [896, 312];          // 방망이에 맞는 곳, 투수가 공을 놓는 곳
-  const CONTACT = 125, FREEZE = 110;                   // 누른 뒤 맞기까지, 맞은 순간 멈춤 (1/1000초)
-  const FOOT = [365, 900];                             // 타자 발 가운데
+  const CONTACT = 125, FREEZE = 60;                    // 누른 뒤 맞기까지, 맞은 순간 느려짐 (1/1000초)
+  const FOOT = [405, 900];                             // 타자 발 가운데
   const I = {};
   let left = Object.keys(ART).length, sc = 1, ox = 0, oy = 0, parts = [], lastT = 0, sparkFor = null;
   Object.keys(ART).forEach(k => {
@@ -112,43 +126,87 @@
 
   // ---------- 타자 ----------
   function smear(a0, a1, al) {
-    g.save(); g.translate(525, 430); g.scale(1, 0.42);
+    g.save(); g.translate(500, 430); g.scale(1, 0.42);
     const q = g.createRadialGradient(0, 0, 230, 0, 0, 520);
     q.addColorStop(0, 'rgba(255,248,225,0)'); q.addColorStop(0.85, `rgba(255,248,225,${al * 0.75})`); q.addColorStop(1, `rgba(255,255,255,${al * 0.2})`);
     g.strokeStyle = q; g.globalAlpha = 0.34; g.lineWidth = 290;
     for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(0, 0, 375, a0 + (a1 - a0) * i / 6, a1); g.stroke(); }
     g.restore();
   }
-  function pose(k, al, dx, rot, sy) {
-    g.save(); g.globalAlpha = al == null ? 1 : al;
-    g.translate(FOOT[0] + (dx || 0), FOOT[1]); if (rot) g.rotate(rot); if (sy) g.scale(1, sy);
-    g.translate(-FOOT[0], -FOOT[1]); put(k); g.restore();
+  // 팔+방망이는 어깨(또는 손)를 중심으로 돌리고, 몸은 발을 중심으로 기울여요
+  const PIV = { bat: [515, 420], hit_arm: [485, 440], finish_arm: [350, 400] };
+  const STEP = ['stand_body', 'step1', 'step2', 'step3', 'step4', 'stride_body'], TURN = ['hit_body', 'turn1', 'turn2', 'turn3', 'turn4', 'finish_body'];
+  const D2R = Math.PI / 180, ease = k => k * k * (3 - 2 * k), out3 = k => 1 - Math.pow(1 - k, 3);
+  const track = { back: 0, seen: 0, swing: false };
+  function lean(l, sy) { g.translate(FOOT[0], FOOT[1]); g.transform(1, 0, -l, sy || 1, 0, 0); g.translate(-FOOT[0], -FOOT[1]); }
+  function arm(k, deg, dx, dy) {
+    const p = PIV[k]; g.save(); g.translate(p[0] + (dx || 0), p[1] + (dy || 0)); g.rotate(deg * D2R); g.translate(-p[0], -p[1]); put(k); g.restore();
+  }
+  function blurArm(k, deg, step, dx, dy) {              // 빠르게 돌 때 뒤따르는 잔상
+    const a = g.globalAlpha;
+    if (Math.abs(step) > 0.5) for (let i = 3; i > 0; i--) { g.globalAlpha = a * (0.34 - i * 0.08); arm(k, deg - step * i, dx, dy); }
+    g.globalAlpha = a; arm(k, deg, dx, dy);
+  }
+  const waggle = t => 1.6 * Math.sin(t / 380) + 0.8 * Math.sin(t / 167);     // 기다릴 때 방망이를 살살 흔들기
+  function liftAt(b, t) {                               // 0 = 서서 기다리기, 1 = 발 내딛기
+    if (!b || b.mode !== 'pitch') return 0;
+    let k = cl((t - b.t0 - b.dur * 0.42) / 260, 0, 1);
+    if (b.done) k = Math.min(k, cl(1 - (t - b.t0 - b.dur - 320) / 340, 0, 1));
+    return ease(k);
+  }
+  function standing(b, t, lift, deg, l) {
+    g.save(); lean((l || 0) + (1 - lift) * 0.003 * Math.sin(t / 620), 1 + (1 - lift) * 0.004 * Math.sin(t / 330));
+    put(STEP[Math.round(cl(lift, 0, 1) * 5)]); arm('bat', deg == null ? (1 - lift) * waggle(t) - 4 * lift : deg); g.restore();
+  }
+  // 휘두르기: s = 버튼을 누른 뒤 흐른 시간
+  function swinging(b, t, s) {
+    if (s < 88) {
+      const T0 = S.swingT0, l0 = liftAt(b, T0), r0 = (1 - l0) * waggle(T0) - 4 * l0, lift = Math.max(l0, cl(l0 + s / 60, 0, 1));
+      if (s < 42) { const u = ease(s / 42); return standing(b, t, lift, lp(r0, -10, u), -0.012 * u); }            // 뒤로 힘 모으기
+      const u = (s - 42) / 46, e = u * u;                                                                       // 방망이가 나오기 시작
+      g.save(); lean(-0.012 + 0.014 * u); put(STEP[Math.round(lift * 5)]); blurArm('bat', -10 + 92 * e, 20 * u, 26 * e, 18 * e); g.restore();
+      return;
+    }
+    if (s < CONTACT) {                                  // 앞으로 휘둘러 맞는 자리까지
+      const u = (s - 88) / 37;
+      smear(-2.3, lp(-1.5, 0.35, u), 0.8);
+      g.save(); lean(lp(0.002, 0.014, u)); put('hit_body'); blurArm('hit_arm', -66 * (1 - u), 17 * (1 - u * 0.5)); g.restore();
+      return;
+    }
+    // 맞은 뒤: 팔은 몸 뒤로 돌아서 왼쪽 어깨 위로, 몸은 투수 쪽으로 돌아요
+    const f = s - CONTACT, turn = ease(cl((f - 15) / 120, 0, 1)), n = Math.round(turn * 5), l = 0.014 * (1 - turn);
+    if (f < 110) smear(-1.9, lp(0.35, -1.2, f / 110), 0.65 * (1 - f / 110));
+    g.save(); lean(l, 1 + 0.003 * turn * Math.sin(t / 330));
+    if (f < 90) { const a = g.globalAlpha; g.globalAlpha = a * (1 - cl((f - 68) / 22, 0, 1)); blurArm('hit_arm', -112 * Math.pow(f / 90, 1.35), -15 * Math.min(1, f / 30), 115 * turn, 8 * turn); g.globalAlpha = a; }
+    if (f > 62) {
+      const a = g.globalAlpha, u = cl((f - 62) / 190, 0, 1), deg = 84 * (1 - out3(u)) - 6 * Math.sin(cl((f - 150) / 260, 0, 1) * Math.PI);
+      g.globalAlpha = a * cl((f - 62) / 22, 0, 1); blurArm('finish_arm', deg, -13 * Math.max(0, 1 - u / 0.6), -115 * (1 - turn), -8 * (1 - turn)); g.globalAlpha = a;
+    }
+    put(TURN[n]); g.restore();
   }
   function batter(b, t) {
-    if (S.batterPose !== 'swing') {
-      let lift = 0;                                     // 0 = 서서 기다리기, 1 = 발 내딛기
-      if (b && b.mode === 'pitch') { lift = cl((t - b.t0 - b.dur * 0.5) / 160, 0, 1); if (b.done) lift = Math.min(lift, cl(1 - (t - b.t0 - b.dur - 350) / 220, 0, 1)); }
-      if (lift >= 1) return pose('stride');
-      pose('stand', Math.min(1, 2 - 2 * lift), 0, 0, 1 + (lift ? 0 : Math.sin(t / 330) * 0.005));
-      if (lift > 0) pose('stride', Math.min(1, lift * 2));
+    const sw = S.batterPose === 'swing', fresh = t - track.seen < 200;
+    if (track.swing && !sw) track.back = fresh ? t : 0;       // 휘두른 뒤 다시 준비 자세로 부드럽게
+    track.swing = sw; track.seen = t;
+    if (!sw) {
+      const u = track.back ? cl((t - track.back) / 200, 0, 1) : 1;
+      if (u < 1) swinging(null, t, 9999);
+      g.save(); g.globalAlpha = u; standing(b, t, liftAt(b, t)); g.restore();
       return;
     }
     let s = t - S.swingT0;
-    if (b && (b.mode === 'launch' || b.mode === 'foulpop')) {     // 맞은 순간 잠깐 멈췄다가 끝까지 돌려요
-      const c = b.t0 - S.swingT0; s = CONTACT + Math.max(0, s - c - FREEZE);
+    if (b && (b.mode === 'launch' || b.mode === 'foulpop')) {     // 맞은 순간 잠깐 느려졌다가 끝까지 돌려요
+      const d = Math.max(0, t - b.t0), F = S.superHR && b.t0 - S.superHR < 50 && t - S.superHR < 2000 ? 110 : FREEZE;
+      s = CONTACT + (d < F ? d * 0.12 : F * 0.12 + d - F);
     } else if (b && b.pending) s = Math.min(s, CONTACT);
-    if (s < 80) pose('stride', 1, -7 * s / 80, -0.022 * s / 80);
-    else if (s < 110) { smear(-2.6, 0.75 * (s - 80) / 30 - 0.2, 0.9); pose('hit'); }
-    else if (s < 190) { if (s < 160) smear(-1.2, 0.75, 0.75 * (1 - (s - 110) / 50)); pose('hit', 1, (s - 110) * 0.05); }
-    else if (s < 230) { smear(-2.9, 0.1, 0.8 * (1 - (s - 190) / 40) + 0.15); pose('finish', 1, -8 * (1 - (s - 190) / 40)); }
-    else pose('finish');
+    swinging(b, t, s);
   }
   function aura(t) {                                    // 슈퍼 차지: 타자를 감싸는 금빛
-    const p = 0.5 + 0.5 * Math.sin(t / 120), q = g.createRadialGradient(330, 480, 60, 330, 480, 520);
+    const p = 0.5 + 0.5 * Math.sin(t / 120), q = g.createRadialGradient(405, 480, 60, 405, 480, 560);
     q.addColorStop(0, `rgba(255,214,60,${0.55 + p * 0.25})`); q.addColorStop(0.6, `rgba(255,190,0,${0.28 + p * 0.15})`); q.addColorStop(1, 'rgba(255,190,0,0)');
-    g.fillStyle = q; g.fillRect(-200, -60, 1060, 1010);
+    g.fillStyle = q; g.fillRect(-200, -90, 1210, 1130);
     for (let i = 0; i < 18; i++) {
-      const u = (t / 900 + i / 18 * 7.3) % 1, x = 330 + Math.sin(i * 2.4) * 290 + Math.sin(t / 200 + i) * 14;
+      const u = (t / 900 + i / 18 * 7.3) % 1, x = 405 + Math.sin(i * 2.4) * 290 + Math.sin(t / 200 + i) * 14;
       g.globalAlpha = 1 - u; g.fillStyle = i % 2 ? '#fff3a0' : '#ffb300'; g.beginPath(); g.arc(x, 900 - u * 860, 11 * (1 - u * 0.5), 0, 7); g.fill();
     }
     g.globalAlpha = 1;
@@ -164,6 +222,26 @@
     g.globalAlpha = 1;
   }
 
+  // ---------- 관중 (배경 그림의 관중석을 잘게 나눠 들썩이게) ----------
+  const SEATS = [];
+  for (let x = 2, i = 0; x < 1668; i++) {
+    const w = 13 + (i * 7) % 8;
+    if (x + w < 796) SEATS.push([x, 356 + x * 0.034, w, i]); else if (x > 1176) SEATS.push([x, 382 - (x - 1176) * 0.034, Math.min(w, BW - x), i]);
+    x += w;
+  }
+  let fun = 0;
+  function crowd(b, t) {
+    const hot = (b && b.mode === 'launch' && b.up > 0) || (S.cheerUntil && t < S.cheerUntil);
+    fun += ((hot ? 1 : 0) - fun) * (hot ? 0.16 : 0.03);        // 안타가 나오면 벌떡, 천천히 가라앉음
+    const k = I.bg.naturalWidth / BW, amp = 1.8 + 10 * fun, sp = 420 - 285 * fun;
+    SEATS.forEach(([x, y, w, i]) => {
+      const up = Math.abs(Math.sin(crowdT / 420 + i * 2.17)) * amp;
+      g.drawImage(I.bg, x * k, (y - 50) * k, w * k, 49 * k, x, y - 50 - up, w + 0.6, 49);
+    });
+    crowdT += Math.min(50, Math.max(0, t - crowdL)) * 420 / sp; crowdL = t;
+  }
+  let crowdT = 0, crowdL = 0;
+
   // ---------- 한 장면 그리기 ----------
   function draw(t) {
     const W = K.W, H = K.H, b = S.ball;
@@ -175,7 +253,7 @@
     if (S.shakeUntil && t < S.shakeUntil) m = Math.max(m, (S.shakeUntil - t) / 900 * 34);
     g.save();
     g.translate(ox + (Math.random() - 0.5) * m * sc, oy + (Math.random() - 0.5) * m * sc); g.scale(sc, sc);
-    put('bg');
+    put('bg'); crowd(b, t);
     pitcher(t);
     zone(b, t);
     if (K.G.charge) aura(t);
