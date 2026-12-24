@@ -109,6 +109,7 @@
         $('swingBtn').classList.toggle('ready', !!(b && b.mode === 'pitch' && !b.done && G.top));
         $('game').classList.toggle('fieldView', S.view === 'field' || S.view === 'intro');
         $('game').classList.toggle('introView', S.view === 'intro' && G.phase === 'intro');
+        $('game').classList.toggle('walkWide', !!(K.art2d && K.art2d.walkWide()));
       }
     } catch (e) { console.error(e); }
     requestAnimationFrame(frame);

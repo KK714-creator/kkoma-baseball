@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224u';
+  const BW = 1671, BH = 941, V = '?v=1224v';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -831,10 +831,15 @@
     if (!front) { const D = sheet('dugout'); front = document.createElement('canvas'); front.width = DUG.w; front.height = 140; const x = front.getContext('2d'); for (const [rx, ry, rw, rh] of RAIL) x.drawImage(D, rx, ry, rw, rh, rx, ry - 405, rw, rh); }
     g.drawImage(front, 0, 405);
   }
+  // 눕힌 휴대폰: 해설 글을 타자 오른쪽 아래 잔디 위로 옮길 자리 (왼쪽 끝, 바닥에서 띄운 높이)
+  let sayKey = '';
+  function sayAt(W, H, left, low) { const k = [W, H, Math.round(left), Math.round(low)].join(); if (sayKey === k) return; sayKey = k; const s = K.$('game').style; s.setProperty('--sayX', Math.round(left) + 'px'); s.setProperty('--sayB', Math.round(H - low) + 'px'); }
+  const walkWide = () => S.view === 'intro' && !!S.intro && !!S.intro.d3 && K.H < 561 && K.W > K.H;
   function drawWalk(t) {
     const W = K.W, H = K.H, N = S.intro, P = N.plan || PLAN0, e = N.plan ? Math.max(0, t - N.t0) : 0, opp = !K.G.top, [X, Y, HT] = introSpot(W, H), wide = H < 561 && W > H, ez = k => k * k * (3 - 2 * k);
     const warm = N.plan ? (N.warm ? 1 - ez(cl(e / 420, 0, 1)) : 0) : N.wait ? ez(cl((t - N.wait) / 450, 0, 1)) : 0;                    // 회가 바뀔 때 계단 위에서 몸풀기
     const z1 = Math.max(W / DUG.w, H / DUG.h) * (wide ? 1.28 : 1), tx1 = cl((wide ? X : W < 700 || H > W ? W / 2 : W * 0.54) - DUG.x * z1, W - DUG.w * z1, 0), ty1 = H - DUG.h * z1, x1 = (X - tx1) / z1, y1 = (Y - ty1) / z1, h1 = HT / z1, soft = k => lp(k, k * k * (3 - 2 * k), 0.6);
+    if (wide) sayAt(W, H, (DUG.x + DUG.tall * 0.54) * z1 + tx1, Math.min(590 * z1 + ty1, H - 106));
     const h0 = Math.min(DUG.tall, h1 * 0.62), a = (h1 - h0) / Math.max(24, y1 - DUG.foot), hz = DUG.foot - h0 / a;                       // 가까울수록 커지는 정도
     const q0 = cl(e / P.step, 0, 1), q1 = cl((e - P.step) / (P.mid - P.step), 0, 1), q2 = cl((e - P.go) / (P.end - P.go), 0, 1), s = 0.5 * soft(q1) + 0.5 * soft(q2);
     const y = hz + 1 / lp(a / h0, a / h1, s), h = a * (y - hz), x = lp(DUG.x, x1, (h - h0) / Math.max(1, h1 - h0)), n = q0 * 3, st = n >= 3 ? 3 : Math.floor(n) + cl((n % 1) * 1.6, 0, 1), up = (DUG.foot - DUG.top) * (1 - st / 3);
@@ -892,5 +897,5 @@
   const SCENE = { bat: draw, field: drawField, intro: drawIntro };
   K.ballIm = () => I.ball;
   K.a2 = { V, cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, comet, drawBall, SCENE };
-  K.art2d = { draw: (t, view) => SCENE[view || S.view](t), get ready() { return left === 0; }, usable, walk3, SA, target, ZN, preload: pitcherArt };
+  K.art2d = { draw: (t, view) => SCENE[view || S.view](t), get ready() { return left === 0; }, usable, walk3, walkWide, SA, target, ZN, preload: pitcherArt };
 })();
