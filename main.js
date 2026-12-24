@@ -99,6 +99,7 @@
     document.body.classList.toggle('tvOn', !!(tv && tv.classList.contains('on')));      // 응원 창이 켜져 있으면 글자 자리를 비켜 줌
     document.body.classList.toggle('endView', end || fin);
     document.body.classList.toggle('flat', !!(K.art2d && K.art2d.usable(end ? 'result' : 'menu')));       // 시작·결과 화면도 그림으로
+    $('game').classList.toggle('fieldView', S.view === 'field');
     $('game').classList.toggle('aimView', $('pitchUI').classList.contains('on'));
     document.body.classList.toggle('art2d', !!(G && inGame && K.art2d && K.art2d.usable(S.view)));
     try {

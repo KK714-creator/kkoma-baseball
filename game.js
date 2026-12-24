@@ -18,10 +18,12 @@
   // ================= 소리 =================
   let MUTE = false, AC = null, noiseBuf = null;
   const bgm = new Audio(); bgm.preload = 'auto'; bgm.setAttribute('playsinline', '');
+  function wake() { if (AC && AC.state !== 'running') try { const p = AC.resume(); if (p) p.catch(() => {}); } catch (e) {} }
   function unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}      // 아이폰·아이패드가 무음 모드여도 소리가 나게
     try {
       AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-      if (AC.state === 'suspended') AC.resume();
+      wake();
       loadSounds();
     } catch (e) {}
     // iOS: 첫 터치 때 한 번 재생해 두면 이후 음악 재생이 허용됨
@@ -30,6 +32,8 @@
       const p = bgm.play(); if (p) p.catch(() => {});
     } catch (e) {}
   }
+  // 전화가 오거나 다른 앱에 다녀오면 아이폰이 소리를 멈춰 둠. 화면을 다시 누르면 이어지게 함
+  ['pointerup', 'touchend', 'click'].forEach(e => window.addEventListener(e, wake, { capture: true, passive: true }));
   function noiseSrc() {
     if (!noiseBuf) {
       const len = Math.floor(AC.sampleRate * 2.5);
@@ -61,7 +65,7 @@
   function loadSounds() {
     if (!AC || loadSounds.done) return; loadSounds.done = true;
     ['hit', 'hit2', 'hit3', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small', 'fly_foul', 'fly_hit', 'fly_hr'].forEach(n => {
-      fetch('sounds/' + n + '.mp3?v=1225c').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
+      fetch('sounds/' + n + '.mp3?v=1225d').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
         try { const pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); }
       })).then(b => { BUF[n] = b; }).catch(() => {});
     });
@@ -191,29 +195,49 @@
 
   // 음악 (설정 화면에서 넣은 파일)
   let fadeT = null;
-  let bgmGain = null, musicVol = 0.8, talkDuck = 1;
+  // 게임 효과음과 같은 길(WebAudio)로 틈. 아이폰·아이패드는 음악 재생기(Audio)를 자주 막고 크기도 못 줄이게 해서
+  // 그 길이 안 될 때만 음악 재생기(bgm)로 틈
+  let musicVol = 0.8, talkDuck = 1, cur = null, bgmGain = null;      // cur: 지금 나오는 곡 { url, src, gain }
+  const DEC = new Map();                                              // 풀어 둔 곡 (자리를 많이 차지해서 두 곡까지만)
+  function decode(url) {
+    if (DEC.has(url)) { const p = DEC.get(url); DEC.delete(url); DEC.set(url, p); return p; }
+    const p = SET.bytes(url).then(ab => new Promise((ok, no) => { const r = AC.decodeAudioData(ab, ok, no); if (r && r.catch) r.catch(no); }));
+    DEC.set(url, p); p.catch(() => DEC.delete(url)); while (DEC.size > 2) DEC.delete(DEC.keys().next().value);
+    return p;
+  }
+  const preMusic = url => { if (url && AC && !MUTE) decode(url).catch(() => {}); };      // 곧 틀 곡을 미리 풀어 둠
+  const musicOn = () => !!cur;
   function setMusicVol(v) {
     musicVol = v; const x = v * talkDuck;
-    if (bgmGain) bgmGain.gain.setTargetAtTime(x, AC.currentTime, 0.12); else bgm.volume = x;
+    if (cur && cur.gain) cur.gain.gain.setTargetAtTime(x, AC.currentTime, 0.12); else if (bgmGain) bgmGain.gain.setTargetAtTime(x, AC.currentTime, 0.12); else bgm.volume = x;
   }
   setInterval(() => {            // 해설이 나올 때는 음악을 작게
     const d = window.__K && window.__K.talking && window.__K.talking() ? 0.35 : 1;
-    if (d !== talkDuck) { talkDuck = d; if (!bgm.paused) setMusicVol(musicVol); }
+    if (d !== talkDuck) { talkDuck = d; if (musicOn()) setMusicVol(musicVol); }
   }, 150);
   function playMusic(url, vol) {
     stopMusic();
     if (!url || MUTE) return;
-    try {
-      if (AC && !bgmGain) {      // 게임 소리와 같은 길로 보내면 아이패드에서도 크기를 줄일 수 있음
-        try { const s = AC.createMediaElementSource(bgm); bgmGain = AC.createGain(); s.connect(bgmGain); bgmGain.connect(AC.destination); } catch (e) { bgmGain = null; }
-      }
-      bgm.src = url; bgm.currentTime = 0; setMusicVol(vol == null ? 0.8 : vol);
-      const p = bgm.play(); if (p) p.catch(() => {});
-    } catch (e) {}
+    musicVol = vol == null ? 0.8 : vol; const me = cur = { url };
+    if (!AC) return playTag(me);
+    wake();
+    decode(url).then(buf => {
+      if (cur !== me) return;
+      const s = me.src = AC.createBufferSource(), g = me.gain = AC.createGain(); s.buffer = buf; g.gain.value = musicVol * talkDuck; s.connect(g); g.connect(AC.destination);
+      s.onended = () => { if (cur === me) cur = null; }; s.start();
+    }).catch(() => { if (cur === me) playTag(me); });
   }
-  function duckMusic(v) { try { if (!bgm.paused) setMusicVol(v); } catch (e) {} }
+  function playTag(me) {
+    try {
+      if (AC && !bgmGain) { try { const s = AC.createMediaElementSource(bgm); bgmGain = AC.createGain(); s.connect(bgmGain); bgmGain.connect(AC.destination); } catch (e) { bgmGain = null; } }
+      bgm.onended = () => { if (cur === me) cur = null; }; bgm.src = me.url; setMusicVol(musicVol);
+      const p = bgm.play(); if (p) p.catch(() => { if (cur === me) cur = null; });
+    } catch (e) { if (cur === me) cur = null; }
+  }
+  function duckMusic(v) { try { if (musicOn()) setMusicVol(v); } catch (e) {} }
   function stopMusic() {
-    clearInterval(fadeT);
+    clearInterval(fadeT); const c = cur; cur = null;
+    try { if (c && c.src) { c.src.onended = null; c.src.stop(); c.gain.disconnect(); } } catch (e) {}
     try { bgm.pause(); } catch (e) {}
   }
   function fadeMusic(ms) {
@@ -352,7 +376,7 @@
   // 공유: 다른 부분에서 쓸 함수
   window.__K = { $, cv, ctx, S, POS, now, get G() { return G; }, get W() { return W; }, get H() { return H; },
     caption, speak, audioCtx: () => AC, muted: () => MUTE, voiceBusy: () => !voiceEl.paused && !voiceEl.ended, stopVoiceEl: () => { try { voiceEl.pause(); } catch (e) {} },
-    beep, fanfare, batCrack, flySound, mitt, swoosh, crowd, say, pickOne, playMusic, musicOn: () => !bgm.paused, duckMusic, stopMusic, fadeMusic, unlock,
+    beep, fanfare, batCrack, flySound, mitt, swoosh, crowd, say, pickOne, playMusic, musicOn, preMusic, duckMusic, stopMusic, fadeMusic, unlock,
     hud, pop, scoreUp, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
     get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, get OPP_LINE() { return OPP_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
 

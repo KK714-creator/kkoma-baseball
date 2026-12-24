@@ -27,14 +27,16 @@ const SET = (function () {
     });
     return dbp;
   }
-  const urls = {};
+  const urls = {}, blobs = {}, drop = key => { const u = urls[key]; if (u) { URL.revokeObjectURL(u); delete blobs[u]; } delete urls[key]; };
+  // 곡의 알맹이 (주소로 찾음)
+  const bytes = url => blobs[url] ? blobs[url].arrayBuffer() : fetch(url).then(r => r.arrayBuffer());
   async function putAudio(key, file, when) {
     const d = await db(); if (!d) return false;
     return new Promise(res => {
       try {
         const tx = d.transaction('audio', 'readwrite');
         tx.objectStore('audio').put({ blob: file, name: file.name, when: when || null }, key);
-        tx.oncomplete = () => { if (urls[key]) URL.revokeObjectURL(urls[key]); delete urls[key]; res(true); };
+        tx.oncomplete = () => { drop(key); res(true); };
         tx.onerror = () => res(false);
       } catch (e) { res(false); }
     });
@@ -52,13 +54,13 @@ const SET = (function () {
   async function delAudio(key) {
     const d = await db(); if (!d) return;
     try { d.transaction('audio', 'readwrite').objectStore('audio').delete(key); } catch (e) {}
-    if (urls[key]) URL.revokeObjectURL(urls[key]); delete urls[key];
+    drop(key);
   }
   async function audioURL(key) {
     if (urls[key]) return urls[key];
     const r = await getAudio(key);
     if (!r || !r.blob) return null;
-    urls[key] = URL.createObjectURL(r.blob);
+    urls[key] = URL.createObjectURL(r.blob); blobs[urls[key]] = r.blob;
     return urls[key];
   }
 
@@ -140,7 +142,7 @@ const SET = (function () {
   const situURL = async k => (await pickSong('c_' + k)) || (/^(hit|hr|win)$/.test(k) ? await audioURL('cheer') : null);
 
   // ---------- 설정 화면 ----------
-  let el = null, preview = new Audio();
+  let el = null;
   function build() {
     el = document.createElement('div');
     el.id = 'settings'; el.className = 'screen';
@@ -196,10 +198,10 @@ const SET = (function () {
   let listenT = 0, listening = null;
   async function listen(key) {
     clearTimeout(listenT);
-    if (!preview.paused) { preview.pause(); if (listening === key) return; }
+    const K = window.__K, was = K.musicOn() && listening === key; K.stopMusic(); if (was) return;
     const u = await audioURL(key); if (!u) return;
-    listening = key; preview.src = u; preview.currentTime = 0; preview.play().catch(() => {});
-    listenT = setTimeout(() => preview.pause(), 10000);
+    listening = key; K.playMusic(u, 0.8);
+    listenT = setTimeout(() => K.stopMusic(), 10000);
   }
   function row(i, p, label) {
     const key = typeof i === 'string' ? i : 'kt' + i;
@@ -260,9 +262,9 @@ const SET = (function () {
     list.appendChild(row('v_k'));
   }
   function close() {
-    try { preview.pause(); } catch (e) {}
+    clearTimeout(listenT); window.__K.stopMusic();
     el.classList.remove('on'); scan();
     document.getElementById('start').classList.add('on');
   }
-  return { roster: load, audioURL, batterURL, situURL, hasMusic: () => has, matchKey, addMany, getAudio, allKeys, open };
+  return { roster: load, audioURL, batterURL, situURL, hasMusic: () => has, bytes, matchKey, addMany, getAudio, allKeys, open };
 })();

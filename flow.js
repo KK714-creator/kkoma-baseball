@@ -48,7 +48,7 @@
       S.intro = { t0: now(), walk: 1e9, dur: 1e9, swings: 0, wait }; S.view = 'intro';
       SET.batterURL(b).catch(() => null).then(u => {
         if (K.G !== G || K.curBat() !== b || G.phase !== 'intro') return;
-        walkUp(b, u || K.cheer.any ? 17000 : 8500, u);
+        K.preMusic(u); walkUp(b, u || K.cheer.any ? 17000 : 8500, u);
       });
     } else {
       K.cheer.defence();                       // KT가 던지는 동안 응원곡이 이어짐
@@ -69,17 +69,19 @@
     el('inNo').textContent = b.no; el('inTop').textContent = `${G.top ? 'KT 위즈' : K.OPP.short} ${b.order}번 타자${b.pos ? ' · ' + b.pos : ''}`;
     el('inName').textContent = b.name;
     el('inSub').textContent = b.song && url ? '🎵 ' + b.song : G.top && !url && K.cheer.on ? '🎵 ' + K.cheer.title(b) : st.ab ? `오늘 ${st.ab}타수 ${st.h}안타` : '오늘 첫 타석';
+    let sung = false;
     const go = () => {
       if (S.intro !== my || G.phase !== 'intro' || S.view !== 'intro') return;
       S.view = G.top ? 'bat' : 'pitch'; S.batterPose = 'stance';
-      K.duckMusic(0.3); K.cheer.pitching();
+      if (url && !sung) { sung = true; K.playMusic(url, 0.4); } else K.duckMusic(0.3);      // 일찍 넘겨도 등장곡은 나옴
+      K.cheer.pitching();
       K.later(G.top ? 900 : 300, firstPitch);
     };
     el('introSkip').onclick = go;
     K.later(dur, go);
     const on = G.bases.map((r, i) => r ? i + 1 : '').join('');
     if (G.top) {
-      if (url) { K.later(3300, () => { if (S.intro === my && S.view === 'intro') K.playMusic(url, 0.85); }); }
+      if (url) { K.later(3300, () => { if (S.intro === my && S.view === 'intro') { sung = true; K.playMusic(url, 0.85); } }); }
       else K.later(3300, () => { if (S.intro === my && S.view === 'intro') K.cheer.batter(b); });   // 이름을 부른 다음 응원가
       K.crowd(2.5, 0.16);
       K.later(700, () => K.call(false, 'kb' + b.order, K.voxName(b.name), on === '123' ? 'full' : on && Math.random() < 0.5 ? 'ron' + on : null, on.length > 1 ? K.maybe(0.35, 'a_chance') : null));
@@ -159,15 +161,21 @@
 
   // ---------- 타격 ----------
   // 공을 칠 수 없는 때에 몸으로 휘둘렀을 때: 스트라이크로 세지 않고 캐릭터만 휘두름 (가만히 서 있으면 안 알아챈 것처럼 보여서)
-  function airSwing(say) {
+  function airSwing(diff) {
     const G = K.G; let t0 = now(); if (S.batterPose === 'swing' && t0 - S.swingT0 < 700) return;
-    S.batterPose = 'swing'; S.swingT0 = t0 -= SKIP; K.later(90 - SKIP, K.swoosh); if (say) tell(say);
+    S.batterPose = 'swing'; S.swingT0 = t0 -= SKIP; K.later(90 - SKIP, K.swoosh); if (diff) timing(diff, D().win);
     K.later(620, () => { if (S.batterPose === 'swing' && S.swingT0 === t0) S.batterPose = G.buntArmed ? 'bunt' : 'stance'; });
   }
   const SKIP = 60;       // 카메라가 알아챘을 때는 이미 휘두르는 중이라, 캐릭터는 준비 동작 60ms를 건너뛰고 바로 따라 휘두름
-  const EARLY = '조금 빨랐어요! 공을 끝까지 보고 휘둘러요', LATE = '조금 늦었어요! 조금만 더 빨리 휘둘러요';
+  // 휘두른 때가 빨랐는지 늦었는지: 막대 위에 공으로 보여 줌. diff는 딱 맞는 때와의 차이(ms, 음수 = 빠름), win은 맞힐 수 있는 폭
   let told = 0;
-  function tell(say) { const n = ++told; K.hint(say); setTimeout(() => { if (n === told && [EARLY, LATE].includes(document.getElementById('hint').textContent)) K.hint(''); }, 1500); }
+  function timing(diff, win) {
+    const el = document.getElementById('tmg'), p = diff / win, a = Math.abs(p), n = ++told;
+    el.querySelector('b').textContent = a < 0.3 ? '딱 좋아요!' : (a < 1 ? '조금 ' : '너무 ') + (p < 0 ? '빨랐어요' : '늦었어요');
+    el.style.setProperty('--x', 50 + 47 * Math.max(-1, Math.min(1, p / 2)) + '%');
+    el.className = ''; void el.offsetWidth; el.className = 'on ' + (a < 0.3 ? 'good' : a < 1 ? 'near' : 'far');
+    setTimeout(() => { if (n === told) el.className = ''; }, 1900);
+  }
   // opt.cam = 카메라로 알아챈 휘두르기. weak = 뒤로 당기는 것일 수도 있음(공이 칠 자리에 있을 때만 침), ago = 그 움직임이 몇 ms 전이었는지
   function camSwing(opt) {
     const G = K.G, b = S.ball, real = !opt.weak && !opt.ago;
@@ -177,15 +185,18 @@
     if (!b) { if (!opt.weak) airSwing(); return false; }
     const el = now() - (opt.ago || 0) - b.t0 - opt.lag, diff = el - (b.dur - 125 + SKIP), hit = !b.done && Math.abs(diff) < D().win * (G.charge ? 1.5 : 1);
     if (hit && !opt.ago) return true;
-    if (!b.done && real && el >= b.dur * 0.35) { tell(diff < 0 ? EARLY : LATE); return true; }                   // 헛스윙
+    if (!b.done && real && el >= b.dur * 0.35) return true;                   // 헛스윙
     if (opt.weak && !b.done) return false;                                                                      // 뒤로 당기는 것 같으면 조금 더 지켜봄
-    airSwing(diff < 0 ? EARLY : LATE); return false;
+    airSwing(diff); return false;
   }
   function onSwing(opt) {
     const G = K.G;
     const lag = (opt && opt.lag) || 0;   // TV·카메라 지연 보정 (동작 인식일 때)
     if (!G || !G.top || (opt && opt.cam && !camSwing(opt))) return;
     const b = S.ball;
+    if (b && b.mode === 'pitch' && b.done && !b.swung && !b.bunt && !b.late && !(opt && opt.cam) && S.view === 'bat' && G.phase !== 'end') {      // 공이 지나간 뒤에 누름: 늦었다고 알려 줌
+      const late = now() - b.t0 - (b.dur - 125); if (late < 700) { b.late = true; airSwing(late); } return;
+    }
     if (!b || b.mode !== 'pitch' || b.done || b.swung || b.bunt) return;
     const el = now() - b.t0 - lag, skip = opt && opt.cam ? SKIP : 0;
     if (el < b.dur * 0.35) return;            // 너무 일찍 누르면 무시 (아이용)
@@ -194,6 +205,7 @@
     const ideal = b.dur - 125 + skip;
     const win = D().win * (G.charge ? 1.5 : 1);
     const diff = el - ideal;                   // 음수 = 빠름(당겨침)
+    timing(diff, win);
     if (Math.abs(diff) < win) {
       const q = 1 - Math.abs(diff) / win;
       const spray = Math.max(-0.95, Math.min(0.95, diff / win * 0.7 + (Math.random() - 0.5) * 0.25));
@@ -669,5 +681,5 @@
     S.fielders = keys.map(k => ({ key: k, pos: POS[k].slice(), from: null, to: null, t0: 0, t1: 0 }));
   }
 
-  Object.assign(K, { nextPitch, firstPitch, startHalf, startPA, onSwing, onBunt, onSteal, stealBase, pickAim, doThrow, ballArrived, resetFielders, ZONE, PATH, DIFFS });
+  Object.assign(K, { nextPitch, firstPitch, startHalf, startPA, onSwing, onBunt, onSteal, stealBase, pickAim, doThrow, ballArrived, resetFielders, ZONE, PATH, DIFFS, timing });
 })();
