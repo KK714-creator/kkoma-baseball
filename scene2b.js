@@ -2,7 +2,7 @@
 // 던지기 화면은 투수 뒤에서 보는 1344x756 크기의 그림 한 장(art/pitch) 위에 그려요. 도구는 scene2d.js의 K.a2를 같이 써요.
 (function () {
   'use strict';
-  const K = window.__K, { S, ctx: g } = K, { cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, drawBall, SCENE } = K.a2;
+  const K = window.__K, { S, ctx: g } = K, { cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, drawBall, cloud, SCENE } = K.a2;
   const PW = 1344, PH = 756;
   // 그림 속 자세: [왼쪽 끝, 폭, 높이, 발 가운데]
   const KP = { set: [0, 324, 616, 161], lift: [328, 304, 615, 173], cock: [636, 429, 637, 219], rel: [1069, 401, 635, 266], fol: [1474, 439, 598, 203], mitt: [1917, 204, 421, 102], side: [2125, 268, 416, 104], ump: [2397, 207, 431, 103], strike: [2608, 236, 446, 132] };
@@ -16,9 +16,9 @@
 
   function layout() {
     const W = K.W, H = K.H, tall = H > W, small = Math.min(W, H) < 561;
-    if (tall && small) { ps = W / 600; px = -222 * ps; py = H - 326 - 470 * ps; }              // 휴대폰 세로: 던질 칸 위의 빈 곳에
+    if (tall && small) { ps = W / 668; px = -160 * ps; py = H - 326 - 470 * ps; }              // 휴대폰 세로: 던질 칸 위의 빈 곳에
     else if (small) { ps = Math.max(W / PW, H / 682); px = -cl(109, 0, PW - W / ps) * ps; py = H - 226 - 466 * ps; }      // 휴대폰 가로
-    else if (tall) { ps = W / 640; px = -205 * ps; py = H * 0.6 - 466 * ps; }                    // 아이패드 세로
+    else if (tall) { ps = W / 700; px = -148 * ps; py = H * 0.6 - 466 * ps; }                    // 아이패드 세로
     else { ps = Math.max(W / PW, Math.min(W / 860, H / 580)); px = cl(W / 2 - 600 * ps, W - PW * ps, 0); py = H - PH * ps; }
   }
   // 그림이 화면보다 작으면 위는 하늘, 아래는 땅을 이어 붙임
@@ -30,6 +30,7 @@
       g.save(); g.translate(0, b + i * h - 1 + (i % 2 ? 0 : h + 1)); g.scale(1, i % 2 ? 1 : -1); g.drawImage(im, 0, PH - 65, PW, 64, x, 0, PW * s, h + 1); g.restore();
     }
     g.drawImage(im, x, y, PW * s, PH * s);
+    if (y > 60) { g.save(); g.translate(x, y); g.scale(s, s); for (const c of [[0, 200, -178, 1.05], [2, 560, -96, 1.1], [1, 500, -285, 1.2], [2, 190, -330, 1.2], [0, 620, -470, 1.1]]) cloud(...c); g.restore(); }       // 세로 화면의 빈 하늘에 구름
     if (y > 0) for (let i = 0; i < 20; i++) { g.globalAlpha = Math.pow(1 - i / 20, 1.4); g.drawImage(cap, 0, 0, 8, 1, 0, y + i * 3 * s, W, 3 * s + 0.6); }       // 하늘 이음새를 부드럽게
     g.globalAlpha = 1;
   }
@@ -223,7 +224,7 @@
     const s = Math.max(W / PW, H / PH); backdrop(bg, (W - PW * s) / 2, H - PH * s, s, W, H);
     g.fillStyle = win ? 'rgba(8,26,70,.22)' : 'rgba(8,22,60,.42)'; g.fillRect(0, 0, W, H);
     if (win) { fx('burst', W / 2, H * (tall ? 0.4 : 0.42), Math.max(W, H) * 0.62, 0.32 + 0.05 * Math.sin(t / 300), t / 5200, true); }
-    const h = tall ? Math.min(H * 0.3, W * 0.62) : small ? H * 0.5 : H * 0.5, y = H * (tall ? 0.975 : 0.965), hop = i => Math.abs(Math.sin(t / 260 + i)) * 46, br = i => 1 + 0.012 * Math.sin(t / 300 + i);
+    const row = tall && K.$('againBtn').getBoundingClientRect().bottom, h = tall ? Math.max(90, Math.min(H * 0.3, W * 0.62, (H * 0.975 - row - 10) / 1.02)) : H * 0.5, y = H * (tall ? 0.975 : 0.965), hop = i => Math.abs(Math.sin(t / 260 + i)) * 46, br = i => 1 + 0.012 * Math.sin(t / 300 + i);
     const L = win ? [['cup', { sy: br(0) }], ['jump', { up: hop(0) }], ['wink', { sy: br(2), rot: 0.03 * Math.sin(t / 240) }]] : lose ? [['sad', { sy: br(0) }], ['fists', { sy: 1 + 0.022 * Math.sin(t / 170) }], ['wave', { sy: br(2) }]] : [['wave', { sy: br(0) }], ['fists', { sy: br(1) }], ['wink', { sy: br(2) }]];
     if (tall) [1, 0, 2].forEach((j, i) => kid(im, L[j][0], W * [0.18, 0.5, 0.82][i], y - (i === 1 ? 0 : h * 0.06), h * (i === 1 ? 1 : 0.9), L[j][1]));
     else { const e = Math.min(W * 0.15, h * 0.42); if (!(small && tv)) { kid(im, L[0][0], e, y, h, L[0][1]); kid(im, L[1][0], W - e, y, h, L[1][1]); } if (!small && W - 2 * e > 900) kid(im, L[2][0], W - e - h * 0.6, y - h * 0.04, h * 0.84, L[2][1]); }

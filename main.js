@@ -15,7 +15,7 @@
         K.selTeam = t;
         document.querySelectorAll('.team').forEach(x => x.classList.remove('sel'));
         b.classList.add('sel');
-        $('startBtn').disabled = false;
+        $('startBtn').disabled = false; $('startBtn').textContent = 'PLAY BALL!';
         const cap = $('oppCap');
         cap.style.setProperty('--c1', t.c1); cap.style.setProperty('--c2', t.c2);
         cap.textContent = t.logo; $('oppName').textContent = t.name;

@@ -3,7 +3,7 @@
 // 3D 파일을 못 받았거나 기기가 3D를 못 하면 ok()가 거짓이고, 전처럼 2D 그림이 나와요.
 (function () {
   'use strict';
-  const K = window.__K, { S, ctx: g } = K, V = '?v=1224v';
+  const K = window.__K, { S, ctx: g } = K, V = '?v=1224w';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
   // 카메라: 그림 속 홈플레이트, 투수판, 타석 선에서 계산한 값 (소실점 x, y, 초점 거리, 눈높이 미터)
   // bat = KT가 치는 화면(1671 x 941), kt = KT가 던지는 화면(1344 x 756, 투수판 폭 0.61m와 홈플레이트 폭 0.43m에서 잼)
@@ -236,7 +236,7 @@
       const u = cl((t - (S.buntT0 || 0)) / 320, 0, 1), f = u < 1 ? 34 * ease(u) : 34 + 2 + 2 * Math.sin(t / 500), pl = o.aim ? plan(p, '번트', 34, o.aim[0], o.aim[1] - 6) : null;
       p.pose([['번트', f, 1]]); const w = pl ? ease(cl(o.near, 0, 1)) * ease(u) : 0, st = lp(BACK * ease(u), pl ? pl.step : 0, w); follow(p, { step: st }, 1);
       if (u < 1) p.pose([['번트', f, ease(cl(u * 3, 0, 1))], ...wait(1 - ease(cl(u * 3, 0, 1)))]);
-      if (w > 0) p.bat(pl.rot, pl.d, w); mem.last = null; mem.swing = false; mem.bunt = { at: t, st };
+      if (w > 0) p.bat(pl.rot, pl.d, w); mem.last = null; mem.swing = false; mem.bunt = { at: t, step: st };
     } else if (o.s != null) {
       if (!mem.swing) { mem.swing = true; mem.f0 = LOAD * o.lift; }
       const q = { f0: mem.f0, x0: p.root.position.x, hr: !!(b && b.hold), plan: o.aim ? plan(p, '스윙', HIT, o.aim[0], o.aim[1]) : mem.last && mem.last.q.plan }; mem.last = { s: o.s, q, at: t };

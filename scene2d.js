@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224v';
+  const BW = 1671, BH = 941, V = '?v=1224w';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -196,10 +196,28 @@
     return { u, s, x: cl(x - p[0] * s, Math.min(0, K.W - BW * s), 0), y: Math.max(y - p[1] * s, BH * s >= K.H ? K.H - BH * s : oy - (BH * s - BH * sc) / 2), p, q: f(Math.max(0, Math.min(k, 1) - 0.06)) };
   }
   let skyC = null;
+  // 하늘의 구름: 모양, 왼쪽 위 자리, 크기
+  const CLOUDS = [[0, 560, -262, 1.75], [2, 330, -175, 1.5], [1, 60, -330, 1.5], [1, 1160, -250, 1.6], [2, 960, -420, 1.6], [0, 150, -760, 1.9], [1, 700, -640, 1.9], [0, 1290, -700, 1.7], [2, 560, -900, 1.8], [1, 1050, -1010, 1.8]];
+  const CLOUD = [[0, 0, 218, 162], [304, 0, 252, 72], [304, 100, 136, 48]];      // 받은 덕아웃 그림에서 오린 구름 세 가지
+  function cloud(i, x, y, z) { const c = sheet('cloud'), p = CLOUD[i]; if (c) g.drawImage(c, ...p, x, y, p[2] * z, p[3] * z); }
   function sky2(a) {                                    // 위로 올라가면 보이는 하늘과 구름
     if (!skyC) { skyC = document.createElement('canvas'); skyC.width = 6; skyC.height = 1; skyC.getContext('2d').drawImage(I.bg, 0, 0, I.bg.width, 4, 0, 0, 6, 1); }
-    g.globalAlpha = a; g.drawImage(skyC, 0, 0, 6, 1, -20, -2200, BW + 40, 2203); g.globalAlpha = 1;
-    for (const [x, y, s] of [[330, -170, 1.1], [1290, -300, 1.4], [690, -520, 1.5], [180, -700, 1.2], [1460, -760, 1.2], [960, -960, 1.6]]) for (let i = 0; i < 9; i++) { const d = i - 4; glow(x + d * 44 * s, y - (16 - d * d) * 3.4 * s + (i % 2) * 14 * s, (52 + (i * 37) % 30) * s, '255,255,255', 0.85 * a); }
+    g.globalAlpha = a; g.drawImage(skyC, 0, 0, 6, 1, -20, -2200, BW + 40, 2203); 
+    for (const c of CLOUDS) cloud(...c);
+    g.globalAlpha = 1;
+  }
+  // 그림 아래로 이어지는 흙과 하얀 선 (세로 화면은 그림이 짧아서)
+  const CHALK = [[-31, 35, -1.72, -1.64], [624, 687, -0.64, -0.55], [1098, 1164, 0.46, 0.6], [1611, 1676, 1.49, 1.6]];       // 그림 맨 아래의 하얀 선: 왼쪽 끝, 오른쪽 끝, 각각의 기울기
+  let soilC = null;
+  function soil() {
+    if (!soilC) {
+      const w = BW / 2, h = 400, s = I.bg.width / BW; soilC = document.createElement('canvas'); soilC.width = w; soilC.height = h; const q = soilC.getContext('2d');
+      for (let j = 0; j * 58 < h; j++) for (let i = 0; i * 118 < w; i++) { q.save(); q.translate(i * 118 + (i % 2 ? 118 : 0), j * 58 + (j % 2 ? 0 : 58)); q.scale(i % 2 ? -1 : 1, j % 2 ? 1 : -1); q.drawImage(I.bg, 1200 * s, 822 * s, 236 * s, 116 * s, 0, 0, 118.5, 58.5); q.restore(); }      // 흙만 있는 곳을 뒤집어 가며 이어 붙임
+      q.scale(0.5, 0.5); q.translate(0, -BH); q.fillStyle = 'rgba(250,246,240,.94)';
+      for (const [x0, x1, k0, k1] of CHALK) { q.beginPath(); q.moveTo(x0, BH - 2); q.lineTo(x1, BH - 2); q.lineTo(x1 + k1 * 802, BH + 800); q.lineTo(x0 + k0 * 802, BH + 800); q.fill(); }
+      q.setTransform(1, 0, 0, 1, 0, 0); const v = q.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(58,28,10,0)'); v.addColorStop(1, 'rgba(58,28,10,.5)'); q.fillStyle = v; q.fillRect(0, 0, w, h);
+    }
+    g.drawImage(soilC, 0, BH - 1, BW, 800);
   }
   function rush(v) {                                    // 화면이 움직일 때 스치는 바람 줄
     const dx = v.p[0] - v.q[0], dy = v.p[1] - v.q[1], d = Math.hypot(dx, dy); if (d < 8) return;
@@ -512,9 +530,9 @@
       const near = hd < hr.hold ? 1 - Math.pow(1 - cl(hd / 220, 0, 1), 3) : 1 - ease(cl((hd - hr.hold) / 420, 0, 1)), z = 1 + 0.1 * near;
       g.translate(760 - (W / sc < 1300 ? 105 * near : 0), 480); g.scale(z, z); g.translate(-760, -480);          // 휴대폰 세로에서는 맞는 곳이 가운데로 오게
     }
-    if (v) sky2(cl(v.u * 3, 0, 1));
+    const up = oy > 0 ? 1 : v ? cl(v.u * 3, 0, 1) : 0; if (up) sky2(up); if (oy > 0) soil();
     put('bg'); crowd(b, t);
-    if (v) { for (let i = 0; i < 24; i++) { g.globalAlpha = cl(v.u * 3, 0, 1) * Math.pow(1 - i / 24, 1.5); g.drawImage(skyC, 0, 0, 6, 1, -20, i * 6, BW + 40, 6); } g.globalAlpha = 1; rush(v); }          // 하늘 이음새를 부드럽게
+    if (up) { for (let i = 0; i < 24; i++) { g.globalAlpha = up * Math.pow(1 - i / 24, 1.5); g.drawImage(skyC, 0, 0, 6, 1, -20, i * 6, BW + 40, 6.3); } g.globalAlpha = 1; } if (v) rush(v);          // 하늘 이음새를 부드럽게
     pitcher(t);
     zone(b, t);
     if (hr) homerBack(hr, t); else if (b && b.mode === 'launch' && b.hit && t - b.t0 < 170) {      // 안타: 작은 충격 별
@@ -896,6 +914,6 @@
   ['dugout', 'field', 'field/k', 'intro/k', 'face_c', 'face_h', 'fx', 'field/skin', 'intro/skin'].forEach(sheet);      // 어느 팀과 하든 쓰는 그림은 미리
   const SCENE = { bat: draw, field: drawField, intro: drawIntro };
   K.ballIm = () => I.ball;
-  K.a2 = { V, cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, comet, drawBall, SCENE };
+  K.a2 = { V, cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, comet, drawBall, cloud, SCENE };
   K.art2d = { draw: (t, view) => SCENE[view || S.view](t), get ready() { return left === 0; }, usable, walk3, walkWide, SA, target, ZN, preload: pitcherArt };
 })();

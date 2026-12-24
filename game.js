@@ -322,7 +322,7 @@
   function pop(text, cls) {
     const el = $('pop'), f = window.__mood && window.__mood(text, cls, G && G.top); if (f && /홈런/.test(text)) text = text.replace(/^⚡ /, '');
     el.className = ''; void el.offsetWidth;
-    el.textContent = text; el.className = 'on ' + (cls || '');
+    el.textContent = text; el.className = 'on ' + (cls || '') + (S.view === 'bat' ? ' atBat' : '');      // 치는 화면에서는 투수와 타자를 덜 가리는 자리에
     if (/\bhr\b/.test(cls || '')) {                   // 홈런은 글자가 하나씩 튀어나와요
       el.textContent = '';
       [...text].forEach((c, i) => { const s = document.createElement('span'); s.textContent = c === ' ' ? '\u00a0' : c; s.style.animationDelay = i * 0.09 + 's'; el.appendChild(s); });
