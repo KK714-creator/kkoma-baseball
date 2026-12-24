@@ -82,7 +82,7 @@
     const one = (n, al, dx, dy, rot, z) => al > 0 && pose(im, KP[n], PIT[0] + (dx || 0), PIT[1] + (dy || 0), PIT[2] * (z || 1), { a: al, rot, on: p => {
       const m = NUM[n]; if (no === '' || no == null) return;                                        // 등번호
       g.translate(m[0] - p[3], m[1] - p[2]); g.rotate(m[2]); g.font = '900 74px "Arial Black","Apple SD Gothic Neo","Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.lineWidth = 9; g.strokeStyle = '#c8102e'; g.strokeText(no, 0, 0); g.fillStyle = '#17181c'; g.fillText(no, 0, 0);
+      g.lineWidth = 9; g.strokeStyle = '#c8102e'; g.strokeText(no, 0, 0); g.fillStyle = '#ffffff'; g.fillText(no, 0, 0);
     } });
     const hold = (n, x, y, dx, dy, z) => { if (e < 740) drawBall([PIT[0] + dx + (x - KP[n][3]) * PIT[2] * z, PIT[1] + dy + (y - KP[n][2]) * PIT[2] * z, 13], () => null); };       // 던지기 전까지는 공이 손에
     dark(PIT[0], PIT[1] - 2, 118, 0.3);

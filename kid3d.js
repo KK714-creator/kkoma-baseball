@@ -3,7 +3,7 @@
 // 3D 파일을 못 받았거나 기기가 3D를 못 하면 ok()가 거짓이고, 전처럼 2D 그림이 나와요.
 (function () {
   'use strict';
-  const K = window.__K, { S, ctx: g } = K, V = '?v=1224w';
+  const K = window.__K, { S, ctx: g } = K, V = '?v=1224x';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
   // 카메라: 그림 속 홈플레이트, 투수판, 타석 선에서 계산한 값 (소실점 x, y, 초점 거리, 눈높이 미터)
   // bat = KT가 치는 화면(1671 x 941), kt = KT가 던지는 화면(1344 x 756, 투수판 폭 0.61m와 홈플레이트 폭 0.43m에서 잼)
@@ -32,11 +32,15 @@
 
   // ---------- 선수 ----------
   const men = {};
-  const teamLook = t => (t && t.name && t.c1 && t.name !== (K.KT_T || {}).name) ? { cap: t.c1, trim: t.c1, shoe: t.c1, sleeve: t.c1 } : {};
-  function man(role, face, team, gear) {
+  // 유니폼: KT는 검은 윗옷에 흰 바지, 다른 팀은 흰 옷에 팀 색. 가슴과 등에 팀 이름을 글자로 씀 (구단 로고는 쓰지 않음)
+  const WORD = { '두산 베어스': 'BEARS', 'LG 트윈스': 'TWINS', '삼성 라이온즈': 'LIONS', '롯데 자이언츠': 'GIANTS', '한화 이글스': 'EAGLES', 'SSG 랜더스': 'LANDERS', 'NC 다이노스': 'DINOS', '키움 히어로즈': 'HEROES', 'KIA 타이거즈': 'TIGERS' };
+  const KTL = { shirt: '34333c', sleeve: '1d1c22', trim: 'd8232f', word: 'KT WIZ', ink: '#ffffff', edge: '#d8232f' };
+  const teamLook = t => (t && t.name && t.c1 && t.name !== (K.KT_T || {}).name) ? { cap: t.c1, trim: t.c1, shoe: t.c1, sleeve: t.c1, word: WORD[t.name] || '', ink: t.c1, edge: '#ffffff' } : KTL;
+  function man(role, face, team, gear, no) {
     const key = role + face + (team.cap || 'kt'); let p = men[role];
     if (!p) { p = men[role] = L3.make({ face, team, ...gear }); p.key = key; p.root.visible = false; scene.add(p.root); p.pose([['서있기', 0, 1]]); }
     else if (p.key !== key) { p.key = key; p.set({ face, team }); }
+    p.words(team.word, no, team.ink, team.edge);
     return p;
   }
   function stand(p, T) {                                // 그림의 (x, y)에 발을 딛고, 키가 h가 되게
@@ -85,11 +89,11 @@
   function relOf(p, role) { const k = p.key; if (!rels[role] || rels[role].k !== k) { p.pose([['투구', REL, 1]]); rels[role] = { k, p: toPic(spot(p, 'RightHand', V3(0, 0.25, 0))) }; } }
   const thrown = t => S.pitcherPose === 'pitch' ? t - S.pitcherT0 : -1;
   function pitcher(t, face) {                             // 상대 투수 (앞모습)
-    use('bat'); const T = TUNE.pit, p = man('투수', face, teamLook(K.OPP), { hat: 'cap', glove: true }); fit(); stand(p, T); relOf(p, 'pit'); throwing(p, t, thrown(t));
+    use('bat'); const T = TUNE.pit, p = man('투수', face, teamLook(K.OPP), { hat: 'cap', glove: true }, K.curPit().no); fit(); stand(p, T); relOf(p, 'pit'); throwing(p, t, thrown(t));
     shadow(T.x + 4, T.y - 1, 62, 0.4); stamp(p, [T.x - 190, T.y - 290, T.x + 190, T.y + 40], T.line, 2.2);
   }
   function ktPitcher(t, face, no) {                       // KT 투수 (뒷모습, 등번호)
-    use('kt'); const T = TUNE.kpit, p = man('KT투수', face, {}, { hat: 'cap', glove: true }); fit(); stand(p, T); relOf(p, 'kpit'); p.number(no); throwing(p, t, thrown(t));
+    use('kt'); const T = TUNE.kpit, p = man('KT투수', face, KTL, { hat: 'cap', glove: true }, no); fit(); stand(p, T); relOf(p, 'kpit'); throwing(p, t, thrown(t));
     shadow(T.x + 6, T.y - 2, 128, 0.4); stamp(p, [T.x - 300, T.y - 500, T.x + 340, T.y + 80], T.line, 2.2);
   }
 
@@ -104,7 +108,7 @@
   // X, Y = 발 자리, H = 서 있는 키(그림 크기), lean = 카메라가 내려다보는 각도, way = 뛰는 쪽(카메라에서 본 방향), run·slide = 0~1
   function runner(i, face, X, Y, H, lean, way, run, slide, t, a) {
     H *= 0.88; lean *= 0.45;      // 2D 수비수와 키를 맞추고, 헬멧이 얼굴을 가리지 않게 덜 내려다봄
-    use('field'); fit(); const p = man('주자' + i, face, K.G.top ? {} : teamLook(K.OPP), { hat: 'helmet' }), M = g.getTransform(), sc = H / (tall * (0.97 * Math.cos(lean) + 0.08)), w = cl(run, 0, 1), still = 20 + 14 * Math.sin(t / 420 + i);
+    use('field'); fit(); const p = man('주자' + i, face, K.G.top ? KTL : teamLook(K.OPP), { hat: 'helmet' }), M = g.getTransform(), sc = H / (tall * (0.97 * Math.cos(lean) + 0.08)), w = cl(run, 0, 1), still = 20 + 14 * Math.sin(t / 420 + i);
     const L = w > 0 ? [['달리기', (t / 300 + i * 0.37) % 1 * 21, w]] : []; if (w < 1) L.push(['서있기', still, (1 - w) * 0.15], ['수비준비', still, (1 - w) * 0.85]); p.pose(L);
     if (w > 0) { stride(p, 'LeftUpLeg', 'LeftLeg', 0.75 * w); stride(p, 'RightUpLeg', 'RightLeg', 0.75 * w); stride(p, 'LeftArm', 'LeftForeArm', 0.5 * w); stride(p, 'RightArm', 'RightForeArm', 0.5 * w); p.turn('Spine', 7 * w, 0, 0); }
     p.turn('Neck', -9 - 12 * w * (1 - slide), 0, 0); if (slide > 0) sliding(p, slide);
@@ -130,7 +134,7 @@
     if (v * m > 0) { p.turn('Spine', 0, 0, 5 * Math.sin(o.step * Math.PI) * v * m); p.turn('Neck', 0, 0, -4 * Math.sin(o.step * Math.PI) * v * m); }
   }
   function walkup(t, o) {
-    use('intro'); CY = o.hz; fit(); const p = man(o.opp ? '상대타자' : '타자', o.face, o.opp ? teamLook(K.OPP) : {}, { hat: 'helmet', bat: true }), hop = o.up + o.h * 0.022 * Math.abs(Math.sin(o.step * Math.PI)) * o.walk;
+    use('intro'); CY = o.hz; fit(); const p = man(o.opp ? '상대타자' : '타자', o.face, o.opp ? teamLook(K.OPP) : KTL, { hat: 'helmet', bat: true }, K.curBat().no), hop = o.up + o.h * 0.022 * Math.abs(Math.sin(o.step * Math.PI)) * o.walk;
     stand(p, { x: o.x, y: o.y, h: o.h, turn: o.turn }); if (hop) { p.root.position.y += hop * -p.root.position.z / F; p.root.updateMatrixWorld(true); }
     shadow(o.x, o.y - o.up - 2, o.h * 0.27, 0.42); airPose(p, t, o, o.sw);
     if (o.sw > 480 && o.sw < 820) {                     // 방망이가 지나간 자국
@@ -144,7 +148,7 @@
   // 덕아웃에 선 같은 팀 선수: 얼굴마다 한 번만 찍어서 흐리고 그늘진 작은 그림으로 간직함 (한 장면에 하나씩). kind 0 = 서 있기, 1 = 두 팔 들고 응원
   let benchS = {}, benchT = -1; const BU = [3.4, 4.8, 0.15];       // 그림에 담는 폭, 높이, 발밑 여유 (선수 좌표)
   function bench(t, face, opp, kind) {
-    const team = opp ? teamLook(K.OPP) : {}, key = face + (team.cap || 'kt') + kind; if (benchS[key]) return benchS[key]; if (benchT === t) return null; benchT = t; if (Object.keys(benchS).length > 60) benchS = {};
+    const team = opp ? teamLook(K.OPP) : KTL, key = face + (team.cap || 'kt') + kind; if (benchS[key]) return benchS[key]; if (benchT === t) return null; benchT = t; if (Object.keys(benchS).length > 60) benchS = {};
     use('intro'); fit(); const p = man('벤치', face, team, { hat: 'cap' }), C = R.domElement, w = 340, h = 480; p.pose([['서있기', 12 + face * 4, 0.7], ['수비준비', 20, 0.3]]); if (kind) { p.grab('Left', V3(0.95, 2.55, 0.3), 1); p.grab('Right', V3(-0.95, 2.55, 0.3), 1); }
     p.root.position.set(0, 0, 0); p.root.scale.setScalar(1); p.root.rotation.y = (face % 3 - 1) * 0.2; p.root.updateMatrixWorld(true);
     cam.position.set(0, 0, 30); cam.quaternion.set(0, 0, 0, 1); cam.updateMatrix(); cam.updateMatrixWorld(true); cam.projectionMatrix.makeOrthographic(-BU[0] / 2, BU[0] / 2, BU[1] - BU[2], -BU[2], 1, 60); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
@@ -164,7 +168,7 @@
     use('final'); fit(); const show = [], open = { handL: 'open', handR: 'open' }, two = [];
     if (!cup) { const m = new THREE.TextureLoader().load('art/cup.webp' + V); m.encoding = THREE.sRGBEncoding; const G = new THREE.PlaneGeometry(1.455, 2.1); G.translate(0, 1.05, 0); cup = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: m, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide })); cup.visible = false; scene.add(cup); }
     for (const o of P) {
-      const p = o.p = man(o.id, o.face, {}, { hat: 'cap', ...(o.kind === 1 ? {} : open) }), h = 0.98 * (o.y - CY); shadow(o.x, o.y - 2, h * 0.27, 0.42 * (1 - Math.min(0.5, (o.up || 0) / h)));
+      const p = o.p = man(o.id, o.face, KTL, { hat: 'cap', ...(o.kind === 1 ? {} : open) }), h = 0.98 * (o.y - CY); shadow(o.x, o.y - 2, h * 0.27, 0.42 * (1 - Math.min(0.5, (o.up || 0) / h)));
       stand(p, { x: o.x, y: o.y, h, turn: o.turn || 0 }); if (o.up) { p.root.position.y += o.up * -p.root.position.z / F; p.root.updateMatrixWorld(true); } if (o.hold) two.push(p.root); show.push(p);
     }
     if (c && c.a > 0) {
@@ -229,7 +233,7 @@
   }
   // b = 공, o = { face, lift: 발 내딛기 0~1, aim: 공이 오는 그림 자리, miss, s: 휘두른 뒤 시간(없으면 기다리기), blue }
   function batter(b, t, o, at) {
-    ST = SEAT[at || 'bat']; mem = ST.mem; use(ST.v); const T = ST.T, p = man(at === 'obat' ? '상대타자' : '타자', o.face, at === 'obat' ? teamLook(K.OPP) : {}, { hat: 'helmet', bat: true });
+    ST = SEAT[at || 'bat']; mem = ST.mem; use(ST.v); const T = ST.T, p = man(at === 'obat' ? '상대타자' : '타자', o.face, at === 'obat' ? teamLook(K.OPP) : KTL, { hat: 'helmet', bat: true }, K.curBat().no);
     fit(); stand(p, T); const wait = w => [['타격준비', waitF(t), w]];
     shadow(T.x + ST.sh[0], T.y - 2, ST.sh[1], 0.42);
     if (S.batterPose === 'bunt') {

@@ -54,6 +54,7 @@ async function load(buf, faces) {
   const GLOSS = 'if(vUv.x<-1.5){vec3 gn=normalize(vNormal);float g1=dot(gn,normalize(vec3(-.42,.62,.66))),g0=dot(gn,normalize(vec3(-.66,.30,.69))),g2=dot(gn,normalize(vec3(-.74,.06,.67))),g3=dot(gn,normalize(vec3(.62,-.1,.77)));outgoingLight+=vec3(.028,.030,.045)*smoothstep(.80,.815,g1)+vec3(.018,.019,.03)*smoothstep(.90,.91,g3);outgoingLight=mix(outgoingLight,vec3(.93),smoothstep(.988,.990,g0)*.92+smoothstep(.9982,.9987,g2)*.9);}';
   for (const m of mats) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb*=vColor*vColor;')
       .replace('#include <output_fragment>', GLOSS + '#include <output_fragment>').replace('gl_FragColor = vec4( outgoingLight', GLOSS + 'gl_FragColor = vec4( outgoingLight'); }; }   // 색은 제곱근으로 담아 8비트로도 어두운 색이 곱다
+  const cloths = new Map();
   const clips = Object.fromEntries(g.animations.map(a => [a.name, a]));
   class Player {
     constructor(o) {
@@ -105,23 +106,32 @@ async function load(buf, faces) {
       if (!C[key]) { const L = this.last; this.pose([[n, f, 1]]); C[key] = B.map(b => b.quaternion.clone()); if (L) this.pose(L); }
       if (w > .001) B.forEach((b, i) => { this.kept.push([b, b.quaternion.clone()]); b.quaternion.slerp(C[key][i], w); });
     }
-    // 등번호: 등에 꼭 맞는 얇은 천 조각에 글자를 찍어 몸과 함께 휘게 함
-    number(no) {
-      no = no == null ? '' : String(no); if (this.no === no) return; this.no = no; const N = 14, M = 10;
-      if (!this.tag) {
-        const G = this.mesh.geometry, m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(), pos = [], uv = [], si = [], sw = [], ix = [], I = G.attributes.skinIndex, W = G.attributes.skinWeight, P = G.attributes.position, get = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], bc = new THREE.Vector3();
-        const cw = 1.0, ch = .62, cy = 1.63; let z = -.5;
+    // 등과 가슴의 글자: 몸에 꼭 맞는 얇은 천 조각에 글자를 찍어 몸과 함께 휘게 함. 천 조각은 한 번 만들어 모두 함께 씀
+    cloth(side) {
+      const tags = this.tags || (this.tags = {}); if (tags[side]) return tags[side];
+      const key = side + this.g1 + '/' + this.l1, N = 14, M = 10, back = side === 'back', [cw, ch, cy] = back ? [1.06, .74, 1.65] : [.98, .30, 1.66];
+      if (!cloths.has(key)) {
+        const G = this.mesh.geometry, m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(), pos = [], uv = [], si = [], sw = [], ix = [], I = G.attributes.skinIndex, W = G.attributes.skinWeight, P = G.attributes.position, get = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], bc = new THREE.Vector3(), d = back ? 1 : -1;
+        let z = -.5 * d;
         for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
-          const x = (i / N - .5) * cw, y = cy + (.5 - j / M) * ch; ray.set(new THREE.Vector3(x, y, -6), new THREE.Vector3(0, 0, 1)); const h = ray.intersectObject(m)[0], w = {};
+          const x = (i / N - .5) * cw, y = cy + (.5 - j / M) * ch; ray.set(new THREE.Vector3(x, y, -6 * d), new THREE.Vector3(0, 0, d)); const h = ray.intersectObject(m)[0], w = {};
           if (h) { z = h.point.z; const f = h.face, t = [f.a, f.b, f.c]; t.forEach((k, n) => v[n].fromBufferAttribute(P, k)); THREE.Triangle.getBarycoord(h.point, v[0], v[1], v[2], bc); t.forEach((k, n) => { const c = [bc.x, bc.y, bc.z][n]; for (let q = 0; q < 4; q++) { const b = get(I, k, q); w[b] = (w[b] || 0) + c * get(W, k, q); } }); } else w[this.list.indexOf(this.bones.Spine2)] = 1;
-          pos.push(x, y, z - .012); uv.push(1 - i / N, 1 - j / M); const L = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), s = L.reduce((a, b) => a + b[1], 0); for (let q = 0; q < 4; q++) { si.push(L[q] ? +L[q][0] : 0); sw.push(L[q] ? L[q][1] / s : 0); }
+          pos.push(x, y, z - .012 * d); uv.push(back ? 1 - i / N : i / N, 1 - j / M); const L = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), s = L.reduce((a, b) => a + b[1], 0); for (let q = 0; q < 4; q++) { si.push(L[q] ? +L[q][0] : 0); sw.push(L[q] ? L[q][1] / s : 0); }
           if (i < N && j < M) { const a = j * (N + 1) + i; ix.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
         }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix);
-        const c = document.createElement('canvas'); c.width = 256; c.height = 160; const T = new THREE.CanvasTexture(c); T.encoding = THREE.sRGBEncoding; T.anisotropy = 4;
-        this.tag = new THREE.SkinnedMesh(g, new THREE.MeshBasicMaterial({ map: T, transparent: true, skinning: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, depthWrite: false })); this.tag.frustumCulled = false; this.root.add(this.tag); this.tag.bind(this.skeleton, new THREE.Matrix4());
+        if (!back) { const Z = pos.filter((_, k) => k % 3 === 2), at = (i, j) => Z[Math.max(0, Math.min(M, j)) * (N + 1) + Math.max(0, Math.min(N, i))]; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { let m = -9; for (let a = -1; a < 2; a++) for (let b = -2; b < 3; b++) m = Math.max(m, at(i + a, j + b)); pos[(j * (N + 1) + i) * 3 + 2] = m + .014; } }      // 단추 위로 글자가 지나가게 살짝 띄움
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix); cloths.set(key, g);
       }
-      const T = this.tag.material.map, x = T.image.getContext('2d'); x.clearRect(0, 0, 256, 160); x.font = '900 150px "Arial Black","Apple SD Gothic Neo","Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 18; x.strokeStyle = '#c8102e'; x.strokeText(no, 128, 86, 236); x.fillStyle = '#17181c'; x.fillText(no, 128, 86, 236); T.needsUpdate = true; this.tag.visible = no !== '';
+      const c = document.createElement('canvas'); c.width = 384; c.height = Math.round(384 * ch / cw); const T = new THREE.CanvasTexture(c); T.encoding = THREE.sRGBEncoding; T.anisotropy = 4;
+      const t = tags[side] = new THREE.SkinnedMesh(cloths.get(key), new THREE.MeshBasicMaterial({ map: T, transparent: true, skinning: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, depthWrite: false })); t.frustumCulled = false; this.root.add(t); t.bind(this.skeleton, new THREE.Matrix4()); return t;
+    }
+    // 팀 이름(가슴과 등 위쪽)과 등번호. ink = 글자색, edge = 테두리색
+    words(word, no, ink, edge) {
+      no = no == null ? '' : String(no); word = word || ''; const key = [word, no, ink, edge].join('|'); if (this.said === key) return; this.said = key;
+      const put = (side, L) => { const t = this.cloth(side), T = t.material.map, C = T.image, x = C.getContext('2d'); x.clearRect(0, 0, C.width, C.height); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = edge; x.fillStyle = ink;
+        for (const [s, y, size, max, lw] of L) { if (!s) continue; x.font = `900 ${size}px "Arial Black","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; const w = Math.min(1, max / x.measureText(s).width); x.save(); x.translate(C.width / 2, y); x.scale(w, 1); x.lineWidth = lw; x.strokeText(s, 0, 0); x.fillText(s, 0, 0); x.restore(); }
+        T.needsUpdate = true; t.visible = L.some(l => l[0]); };
+      put('front', [[word, 60, 84, 236, 12]]); put('back', no ? [[word, 66, 50, 270, 8], [no, 180, 138, 280, 14]] : [[word, 120, 84, 330, 12]]);
     }
     // 방망이 옮기기: 방망이를 왼손 둘레로 R만큼 돌리고 d만큼 옮긴 자리를 두 손이 다시 쥔다 (선수 좌표, w = 정도, r = 오른손이 쥔 정도)
     bat(R, d, w, r = 1) {

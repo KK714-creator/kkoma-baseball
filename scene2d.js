@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224w';
+  const BW = 1671, BH = 941, V = '?v=1224x';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -162,7 +162,7 @@
     const k = (t - b.t0) / b.dur;
     if (b.pending && S.batterPose === 'swing') {        // 맞을 공: 오던 길 그대로 와서 방망이에 맞아요
       const u = cl((t - S.swingT0) / CONTACT, 0, 1), k0 = cl((S.swingT0 - b.t0) / b.dur, 0, 1), h = swingAim(b.to).hit, c = target(b);
-      const at = v => { const q = flight(b, lp(k0, 1, v)); return [q[0] + (h[0] - c[0]) * v, q[1] + (h[1] - c[1]) * v, q[2]]; };
+      const at = v => { const q = flight(b, lp(k0, 1, v)); return [q[0] + (h[0] - c[0]) * v, q[1] + (h[1] - c[1] - OVER) * v, q[2]]; };
       return drawBall(at(u), i => u - i * 0.1 > 0 ? at(u - i * 0.1) : null);
     }
     if (k < 0 || k > 1.25) return;                      // 지나간 공은 포수가 받은 것
@@ -170,8 +170,10 @@
     drawBall(p, i => k - i * 0.028 > 0 && k < 1.1 ? flight(b, k - i * 0.028) : null);
   }
   const contact = () => S.batterPose === 'bunt' && bunt.hit ? bunt.hit : SA.hit;     // 공이 방망이에 맞은 자리
+  // 포수 쪽에서 보는 화면이라 공은 방망이 건너편(투수 쪽)에서 맞아요. 방망이를 공 앞에 그리고, 공은 그 너머로 OVER만큼 위로 보여요
+  const OVER = 34, beyond = (b, t) => t - b.t0 - (b.hold || FREEZE) < (S.batterPose === 'bunt' ? 120 : 70);
   function path(b, t) {                                 // 맞은 공이 날아가는 길 f(k)와 지금 자리 k
-    const HITP = contact();
+    const [hx, hy] = contact(), HITP = [hx, hy - OVER];
     const e = Math.max(0, t - b.t0 - (b.hold || FREEZE));
     const f = b.mode === 'foulpop'
       ? k => [HITP[0] + b.dir * 760 * k, HITP[1] - 1150 * k + 260 * k * k, lp(43, 70, k)]
@@ -540,10 +542,9 @@
     }
     if (hot()) aura(t);
     const out = b && (b.mode === 'launch' || b.mode === 'foulpop');
-    if (b && b.mode === 'pitch' && !b.pending) pitched(b, t);
+    if (b && b.mode === 'pitch') pitched(b, t); const far = out && beyond(b, t); if (far) launched(b, t);
     batter(b, t);
-    if (b && b.mode === 'pitch' && b.pending) pitched(b, t);
-    if (out) launched(b, t);
+    if (out && !far) launched(b, t);
     if (hr) homerFront(hr, t);
     sparks(b, t);
     g.restore();
