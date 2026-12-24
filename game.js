@@ -61,7 +61,7 @@
   function loadSounds() {
     if (!AC || loadSounds.done) return; loadSounds.done = true;
     ['hit', 'hit2', 'hit3', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small', 'fly_foul', 'fly_hit', 'fly_hr'].forEach(n => {
-      fetch('sounds/' + n + '.mp3?v=1224z').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
+      fetch('sounds/' + n + '.mp3?v=1225b').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
         try { const pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); }
       })).then(b => { BUF[n] = b; }).catch(() => {});
     });

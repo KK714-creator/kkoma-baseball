@@ -28,12 +28,12 @@ const SET = (function () {
     return dbp;
   }
   const urls = {};
-  async function putAudio(key, file) {
+  async function putAudio(key, file, when) {
     const d = await db(); if (!d) return false;
     return new Promise(res => {
       try {
         const tx = d.transaction('audio', 'readwrite');
-        tx.objectStore('audio').put({ blob: file, name: file.name }, key);
+        tx.objectStore('audio').put({ blob: file, name: file.name, when: when || null }, key);
         tx.oncomplete = () => { if (urls[key]) URL.revokeObjectURL(urls[key]); delete urls[key]; res(true); };
         tx.onerror = () => res(false);
       } catch (e) { res(false); }
@@ -95,11 +95,29 @@ const SET = (function () {
     let i = 0; while (ks.includes(i ? key + '#' + i : key)) i++;
     return putAudio(i ? key + '#' + i : key, file);
   }
-  async function addMany(files, step) {
-    const ok = [], no = [], bad = [], left = []; let i = 0;
+  // zip 파일이면 풀어서 안의 노래를 꺼냄 (아빠의 크리스마스선물 음악.zip)
+  async function unzip(z) {
+    const num = async (a, n) => new DataView(await z.slice(a, a + n).arrayBuffer()), tail = Math.min(z.size, 66000), t = await num(z.size - tail, tail); let e = tail - 22;
+    while (e >= 0 && t.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip');
+    const n = t.getUint16(e + 10, true), d = await num(t.getUint32(e + 16, true), t.getUint32(e + 12, true)), out = []; let p = 0;
+    for (let i = 0; i < n; i++) {
+      const how = d.getUint16(p + 10, true), size = d.getUint32(p + 20, true), nl = d.getUint16(p + 28, true), at = d.getUint32(p + 42, true), name = new TextDecoder().decode(new Uint8Array(d.buffer, p + 46, nl)).normalize('NFC');
+      p += 46 + nl + d.getUint16(p + 30, true) + d.getUint16(p + 32, true);
+      const base = name.split('/').pop(), ext = (base.match(/\.(mp3|m4a|aac|wav|json)$/i) || [])[1]; if (!ext || base[0] === '.' || /^__MACOSX/.test(name)) continue;
+      const h = await num(at, 30), a = at + 30 + h.getUint16(26, true) + h.getUint16(28, true); let buf = await z.slice(a, a + size).arrayBuffer();
+      if (how === 8) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); else if (how) throw new Error('zip');
+      out.push(new File([buf], base, { type: { mp3: 'audio/mpeg', wav: 'audio/wav', json: 'application/json' }[ext.toLowerCase()] || 'audio/mp4' }));
+    }
+    return out;
+  }
+  async function addMany(list, step) {
+    const ok = [], no = [], bad = [], left = [], files = []; let i = 0, when = null;
+    for (const f of list) if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) { try { files.push(...await unzip(f)); } catch (e) { bad.push(f.name.normalize('NFC')); } } else files.push(f);
+    const js = files.findIndex(f => f.name === '아빠 목소리.json'); if (js >= 0) try { when = JSON.parse(await files.splice(js, 1)[0].text()); } catch (e) {}      // 글자와 입을 맞출 시간
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}      // 넣은 음악을 브라우저가 마음대로 지우지 않게 부탁
     for (const f of files) {
       if (step) step(++i, files.length);
+      if (f.name.normalize('NFC').startsWith('아빠 목소리')) { if (await putAudio('dad', f, when)) ok.push('아빠 목소리'); else bad.push('아빠 목소리'); continue; }
       const m = matchKey(f.name);
       if (!m) { no.push(f.name.normalize('NFC')); left.push(f); } else if (await addSong(m[0], f)) ok.push(m[1]); else bad.push(f.name.normalize('NFC'));
     }
@@ -130,8 +148,8 @@ const SET = (function () {
       <div class="setBox">
         <div class="setHead"><b>⚙️ KT 선수·음악 설정</b><button id="setClose" class="big small">완료</button></div>
         <p class="setNote">이름·등번호·곡 제목을 고치고, 등장곡 음악 파일(mp3 등)을 넣으면 그 선수가 나올 때 재생돼요. 지금 쓰는 기기의 이 브라우저에만 저장됩니다.</p>
-        <div class="setMany"><label class="fileBtn">🎵 여러 곡 한꺼번에 넣기<input type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav"></label>
-          <p>파일 이름에 <b>선수 이름</b>이나 <b>안타, 풀카운트, 볼넷, 득점, 홈런, 공격, 던질 때, 승리</b>가 들어 있으면 알아서 자리를 찾아가요. 아이클라우드 폴더에서 모두 골라도 돼요. 상황에는 여러 곡을 넣을 수 있고, 번갈아 나와요.</p><p class="many" role="status"></p><div class="manyLeft"></div></div>
+        <div class="setMany"><label class="fileBtn">🎵 여러 곡 한꺼번에 넣기<input type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.zip,application/zip"></label>
+          <p>파일 이름에 <b>선수 이름</b>이나 <b>안타, 풀카운트, 볼넷, 득점, 홈런, 공격, 던질 때, 승리</b>가 들어 있으면 알아서 자리를 찾아가요. 아이클라우드에 있는 <b>아빠의 크리스마스선물 음악.zip</b> 하나만 골라도 다 들어가요. 상황에는 여러 곡을 넣을 수 있고, 번갈아 나와요.</p><p class="many" role="status"></p><div class="manyLeft"></div></div>
         <div id="setList"></div>
       </div>`;
     document.body.appendChild(el);
@@ -246,5 +264,5 @@ const SET = (function () {
     el.classList.remove('on'); scan();
     document.getElementById('start').classList.add('on');
   }
-  return { roster: load, audioURL, batterURL, situURL, hasMusic: () => has, matchKey, addMany, open };
+  return { roster: load, audioURL, batterURL, situURL, hasMusic: () => has, matchKey, addMany, getAudio, allKeys, open };
 })();

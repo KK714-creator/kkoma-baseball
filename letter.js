@@ -3,8 +3,9 @@
 (function () {
   'use strict';
   const K = window.__K, V = (document.currentScript.src.split('?')[1] || '');
-  // 아빠 목소리: { src: 'sounds/dad.mp3', a: ['사랑하는 내 아들' 시작 초, 끝 초], b: ['메리크리스마스' 시작 초, 끝 초] }. null이면 캐럴만 나옴
-  const VOICE = null;
+  // 아빠 목소리는 가족만 듣게 게임 파일에 넣지 않음. 음악 꾸러미(zip)로 이 기기에 넣은 것을 씀. 없으면 캐럴만 나옴
+  // a: '사랑하는 내 아들' 시작~끝 초, b: '메리크리스마스' 시작~끝 초, c: 그다음 말 시작 초 (꾸러미 안의 '아빠 목소리.json')
+  let VOICE = null;
   const box = document.createElement('div'), src = n => `art/${n}.webp?${V}`;
   const face = d => ['a', 'o', 'm', 'z'].map(k => `<img class="f${k}" alt="" src="${src(d + '_' + k)}">`).join('');      // 아, 오, 다문 입, 감은 눈
   box.id = 'letter';
@@ -56,7 +57,9 @@
     later(t, () => { if (!voice) mouth(''); }); return t;
   }
   // 진짜 목소리: 캐럴을 작게 하고, 목소리 크기대로 입을 움직임. 다 끝나면 done
-  let raw = null; if (VOICE) fetch(VOICE.src + '?' + V).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { raw = b; }).catch(() => {});
+  let raw = null;
+  const ready = async () => { try { const r = await SET.getAudio('dad'); if (r && r.blob) { const b = await r.blob.arrayBuffer(), w = r.when || {}; VOICE = { a: w.a || [0.1, 1.3], b: w.b || [1.8, 3.2], c: w.c || 0 }; raw = b; } } catch (e) {} return !!raw; };
+  const first = ready();
   function talk(buf, at) {
     const A = K.audioCtx(), n = A.createAnalyser(), d = new Float32Array(n.fftSize = 1024); voice = A.createBufferSource(); voice.buffer = buf; voice.connect(n); n.connect(A.destination);
     voice.start(A.currentTime + at / 1000); let k = 0;
@@ -64,17 +67,17 @@
     later(at + buf.duration * 1000, () => { clearInterval(id); mouth(''); notes.forEach(o => o.gain.setTargetAtTime(0.16, A.currentTime, 0.4)); });
   }
   const pose = n => box.querySelectorAll('.pose').forEach(p => p.classList.toggle('on', p.classList.contains('p' + n)));
-  function play() {
+  async function play() {
     if (started) return; started = performance.now(); K.unlock(); box.classList.add('on');
     for (let t = 700; t < 60000; t += 2300 + 900 * Math.random()) { later(t, () => q('.dad').classList.add('blink')); later(t + 130, () => q('.dad').classList.remove('blink')); }
-    const A = K.audioCtx();
+    const A = K.audioCtx(); await Promise.race([first, new Promise(s => setTimeout(s, 1500))]); if (!live) return;
     if (raw && A && !K.muted()) { const p = new Promise((ok, no) => { const r = A.decodeAudioData(raw, ok, no); if (r && r.catch) r.catch(no); }); p.then(b => { if (live) roll(b); }, () => roll()); } else roll();
   }
   function roll(buf) {
     const P = '사랑하는 내 아들', H = '메리크리스마스~', W = 900; let a, b;
     if (buf) talk(buf, W);
     later(120, music);
-    if (buf) { a = W + VOICE.b[0] * 1000; say(q('.words p'), P, W + VOICE.a[0] * 1000, (VOICE.a[1] - VOICE.a[0]) * 1000 / 8); say(q('.words h2'), H, a, (VOICE.b[1] - VOICE.b[0]) * 1000 / 7.5); b = W + buf.duration * 1000; }
+    if (buf) { a = W + VOICE.b[0] * 1000; say(q('.words p'), P, W + VOICE.a[0] * 1000, (VOICE.a[1] - VOICE.a[0]) * 1000 / 8); say(q('.words h2'), H, a, (VOICE.b[1] - VOICE.b[0]) * 1000 / 7.5); b = W + buf.duration * 1000; if (VOICE.c) later(W + VOICE.c * 1000, () => pose(3)); }      // 그다음 말은 선물을 들고 함
     else { a = say(q('.words p'), P, 900, 200) + 450; b = say(q('.words h2'), H, a, 200); }
     later(a, () => box.classList.add('merry'));
     later(b + 150, () => pose(2)); later(b + 2900, () => { pose(3); box.classList.add('ready'); });
@@ -85,5 +88,5 @@
   q('.cover').onclick = play;
   q('.open').onclick = close;
   q('#letterSkip').onclick = close;
-  K.letter = { play, close, get on() { return live; } };
+  K.letter = { play, close, ready, box, get on() { return live; } };
 })();
