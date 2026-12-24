@@ -3,11 +3,11 @@
 // 3D 파일을 못 받았거나 기기가 3D를 못 하면 ok()가 거짓이고, 전처럼 2D 그림이 나와요.
 (function () {
   'use strict';
-  const K = window.__K, { S, ctx: g } = K, V = '?v=1224t';
+  const K = window.__K, { S, ctx: g } = K, V = '?v=1224u';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
   // 카메라: 그림 속 홈플레이트, 투수판, 타석 선에서 계산한 값 (소실점 x, y, 초점 거리, 눈높이 미터)
   // bat = KT가 치는 화면(1671 x 941), kt = KT가 던지는 화면(1344 x 756, 투수판 폭 0.61m와 홈플레이트 폭 0.43m에서 잼)
-  const VIEW = { bat: [923, 377, 2419, 0.9], kt: [672, 377, 2556, 0.883], final: [800, 452, 2400, 0.9] };      // final = 우승 장면(1600 x 900)
+  const VIEW = { bat: [923, 377, 2419, 0.9], kt: [672, 377, 2556, 0.883], final: [800, 452, 2400, 0.9], intro: [672, 430, 2200, 0.9] };      // final = 우승 장면(1600 x 900), intro = 덕아웃(1344 x 756)
   let [CX, CY, F, EYE] = VIEW.bat, view = '';
   function use(v) { if (view === v) return; view = v; if (v === 'field') return; [CX, CY, F, EYE] = VIEW[v]; if (cam) { cam.position.set(0, EYE, 0); cam.quaternion.set(0, 0, 0, 1); cam.updateMatrix(); cam.updateMatrixWorld(true); } }
   const HIT = 35, HRHIT = 42, LOAD = 20, REL = 47, CONTACT = 125;       // 스윙·홈런이 맞는 장, 발을 내디딘 장, 투수가 공을 놓는 장, 누른 뒤 맞기까지
@@ -63,7 +63,7 @@
   // 판 크기는 가장 큰 그림(타자)에 맞춰 화면이 바뀔 때만 한 번 정함 (그리는 도중에 바꾸면 한 장이 어긋남)
   let fitKey = '';
   function fit() {
-    const M = g.getTransform(), W = g.canvas.width, H = g.canvas.height, k = W + 'x' + H, B = view === 'bat' ? [1460, 1005, 1.35] : view === 'field' ? [300, 300, 4] : view === 'final' ? [1600, 900, 1.5] : [640, 620, 2.2]; if (R.outputEncoding !== THREE.sRGBEncoding) R.outputEncoding = THREE.sRGBEncoding;
+    const M = g.getTransform(), W = g.canvas.width, H = g.canvas.height, k = W + 'x' + H, B = view === 'bat' ? [1460, 1005, 1.35] : view === 'field' ? [300, 300, 4] : view === 'final' ? [1600, 900, 1.5] : view === 'intro' ? [1150, 760, 1.5] : [640, 620, 2.2]; if (R.outputEncoding !== THREE.sRGBEncoding) R.outputEncoding = THREE.sRGBEncoding;
     const q = Math.min(M.a * 1.2, B[2]), w = Math.ceil(Math.min(B[0], W / M.a) * q), h = Math.ceil(Math.min(B[1], H / M.a) * q), C = R.domElement, same = !K.gl3big && fitKey === k;
     if (same && C.width >= w && C.height >= h) return;
     R.setPixelRatio(1); R.setSize(Math.max(w, 840, same ? C.width : 0), Math.max(h, 730, same ? C.height : 0), false); K.gl3big = false; fitKey = k;
@@ -117,6 +117,43 @@
     for (const k in men) men[k].root.visible = men[k] === p;
     L3.line.userData.w.value = cl(1.7 / sc, 0.045, 0.09); R.setClearColor(0, 0); R.setViewport(0, 0, W, h); R.setScissor(0, 0, W, h); R.setScissorTest(true); R.clear(); R.render(scene, cam); R.setScissorTest(false);
     g.save(); g.globalAlpha = a == null ? 1 : a; g.imageSmoothingQuality = 'high'; g.drawImage(C, 0, C.height - h, W, h, x0, y0, W / q, h / q); g.restore();
+  }
+
+  // ---------- 등장 ----------
+  // 방망이를 어깨에 걸치고 걷다가, 멈춰서 연습 스윙
+  // o = { opp, face, x, y(발 자리), h(키), hz(땅이 멀어져 만나는 높이), up(계단 높이), walk: 0~1, step: 걸은 걸음, sw: 연습 스윙을 시작한 뒤 흐른 시간(없으면 -1), turn }
+  const AIR = [[0, 0], [260, 12], [470, 27], [590, 38], [900, 52], [1250, 53]];       // 연습 스윙: 시간 → 동작의 장
+  function airPose(p, t, o, s) {
+    const w = s < 0 ? 0 : s < 230 ? ease(s / 230) : 1 - ease(cl((s - 880) / 370, 0, 1)), v = 1 - w, m = o.walk, still = 20 + 14 * Math.sin(t / 420);
+    const wm = o.warm || 0, u = v * (1 - wm);           // warm = 계단 위에서 기다리며 몸풀기
+    p.pose([['달리기', (o.step * 10.5 + 5) % 21, 0.55 * m * u], ['서있기', still, (1 - 0.55 * m) * u], ['몸풀기', (t * 0.03) % 179, wm * v], ['스윙', curve(AIR, Math.max(0, s)), w]]); if (u > 0) p.arms('타격준비', 0, u);
+    if (v * m > 0) { p.turn('Spine', 0, 0, 5 * Math.sin(o.step * Math.PI) * v * m); p.turn('Neck', 0, 0, -4 * Math.sin(o.step * Math.PI) * v * m); }
+  }
+  function walkup(t, o) {
+    use('intro'); CY = o.hz; fit(); const p = man(o.opp ? '상대타자' : '타자', o.face, o.opp ? teamLook(K.OPP) : {}, { hat: 'helmet', bat: true }), hop = o.up + o.h * 0.022 * Math.abs(Math.sin(o.step * Math.PI)) * o.walk;
+    stand(p, { x: o.x, y: o.y, h: o.h, turn: o.turn }); if (hop) { p.root.position.y += hop * -p.root.position.z / F; p.root.updateMatrixWorld(true); }
+    shadow(o.x, o.y - o.up - 2, o.h * 0.27, 0.42); airPose(p, t, o, o.sw);
+    if (o.sw > 480 && o.sw < 820) {                     // 방망이가 지나간 자국
+      const a = 1 - cl((o.sw - 640) / 180, 0, 1), P = [], N = 9; for (let i = 0; i <= N; i++) { const u = o.sw - 95 * (1 - i / N); if (u < 470) continue; airPose(p, t, o, u); P.push([toPic(spot(p, 'LeftHand', knob.clone().lerp(tip, 1 - 0.55 * i / N))), toPic(spot(p, 'LeftHand', tip))]); }
+      for (let i = 1; i < P.length; i++) { const [a0, b0] = P[i - 1], [a1, b1] = P[i]; g.fillStyle = `rgba(255,250,232,${0.7 * a * i / P.length})`; g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(b0[0], b0[1]); g.lineTo(b1[0], b1[1]); g.lineTo(a1[0], a1[1]); g.fill(); }
+      airPose(p, t, o, o.sw);
+    }
+    stamp(p, [o.x - o.h, o.y - o.up - o.h * 1.22, o.x + o.h, o.y + o.h * 0.13], 0.032, 1.5);
+  }
+
+  // 덕아웃에 선 같은 팀 선수: 얼굴마다 한 번만 찍어서 흐리고 그늘진 작은 그림으로 간직함 (한 장면에 하나씩). kind 0 = 서 있기, 1 = 두 팔 들고 응원
+  let benchS = {}, benchT = -1; const BU = [3.4, 4.8, 0.15];       // 그림에 담는 폭, 높이, 발밑 여유 (선수 좌표)
+  function bench(t, face, opp, kind) {
+    const team = opp ? teamLook(K.OPP) : {}, key = face + (team.cap || 'kt') + kind; if (benchS[key]) return benchS[key]; if (benchT === t) return null; benchT = t; if (Object.keys(benchS).length > 60) benchS = {};
+    use('intro'); fit(); const p = man('벤치', face, team, { hat: 'cap' }), C = R.domElement, w = 340, h = 480; p.pose([['서있기', 12 + face * 4, 0.7], ['수비준비', 20, 0.3]]); if (kind) { p.grab('Left', V3(0.95, 2.55, 0.3), 1); p.grab('Right', V3(-0.95, 2.55, 0.3), 1); }
+    p.root.position.set(0, 0, 0); p.root.scale.setScalar(1); p.root.rotation.y = (face % 3 - 1) * 0.2; p.root.updateMatrixWorld(true);
+    cam.position.set(0, 0, 30); cam.quaternion.set(0, 0, 0, 1); cam.updateMatrix(); cam.updateMatrixWorld(true); cam.projectionMatrix.makeOrthographic(-BU[0] / 2, BU[0] / 2, BU[1] - BU[2], -BU[2], 1, 60); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    for (const k in men) men[k].root.visible = men[k] === p; if (cup) cup.visible = false;
+    L3.line.userData.w.value = 0.05; R.setClearColor(0, 0); R.setViewport(0, 0, w, h); R.setScissor(0, 0, w, h); R.setScissorTest(true); R.clear(); R.render(scene, cam); R.setScissorTest(false);
+    cam.position.set(0, EYE, 0); cam.updateMatrix(); cam.updateMatrixWorld(true);
+    const mk = () => { const c = document.createElement('canvas'); c.width = w / 2; c.height = h / 2; return c; }, a = mk(), c = mk(), x = c.getContext('2d'); a.getContext('2d').drawImage(C, 0, C.height - h, w, h, 0, 0, w / 2, h / 2);
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = 1 / 13; for (let i = 0; i < 13; i++) { const r = i ? (i < 7 ? 1.5 : 3) : 0, q = i * Math.PI / 3 + (i > 6 ? 0.5 : 0); x.drawImage(a, r * Math.cos(q), r * Math.sin(q)); }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(20,28,58,.36)'; x.fillRect(0, 0, w, h); c.t0 = t; return benchS[key] = c;
   }
 
   // ---------- 우승 장면 ----------
@@ -216,5 +253,5 @@
   }
 
   boot().catch(e => { off = true; console.warn('3D 선수를 못 받아서 2D 그림으로 나와요', e); });
-  K.kid = { ok: () => !!L3 && !off, pitcher, batter, ktPitcher, runner, party, rel: k => (rels[k || 'pit'] || {}).p || null, fail: e => { off = true; console.error(e); }, plan, toPic, spot, men, get sweet() { return sweet; }, get L() { return L3; } };
+  K.kid = { ok: () => !!L3 && !off, pitcher, batter, ktPitcher, runner, party, walkup, bench, BU, rel: k => (rels[k || 'pit'] || {}).p || null, fail: e => { off = true; console.error(e); }, plan, toPic, spot, men, get sweet() { return sweet; }, get L() { return L3; } };
 })();

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224t';
+  const BW = 1671, BH = 941, V = '?v=1224u';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -804,6 +804,7 @@
   function introSpot(W, H) {
     const el = K.$('intro'), key = [W, H, el.offsetLeft, el.offsetTop, el.offsetWidth, tvOn()].join();
     if (spot.key === key) return spot.v;
+    if (!el.offsetWidth) { const G = K.$('game').classList; if (!G.contains('introView')) { G.add('introView'); const v = el.offsetWidth ? introSpot(W, H) : null; G.remove('introView'); if (v) { spot.key = key; return spot.v = v; } } }      // 이름표가 아직 안 보일 때도 이름표 자리를 미리 잼
     const tv = tvOn(), pl = el.offsetWidth ? [el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth] : [0, H - 120, W * 0.4];
     let x, y, h;
     if (H < 561 && W > H) {                             // 휴대폰 가로: 창이 켜지면 창 오른쪽, 아니면 왼쪽 빈 곳
@@ -815,7 +816,45 @@
     }
     spot.key = key; return spot.v = [x, y, h];
   }
+  // 3D 선수가 뒤쪽 덕아웃 계단에서 걸어 나와 연습 스윙을 하고 앞에 섬. DUG = 그림(1344 x 756) 속 계단 가운데, 계단 위와 아래의 높이, 그 자리의 키
+  const DUG = { w: 1344, h: 756, x: 672, top: 486, foot: 539, tall: 172 }, PLAN0 = { step: 900, mid: 2300, go: 3550, end: 5000, sw: [] };
+  const walk3 = () => kid() && !!sheet('dugout');
+  // 덕아웃 난간 뒤에 선 같은 팀 선수들 (난간과 담은 그림에서 떼어 다시 덮음). 타자가 휘두르면 두 팔을 들고 응원
+  const BENCHX = [528, 818, 424, 926, 312, 1038, 200, 1150], RAIL = [[102, 408, 468, 20], [102, 472, 468, 70], [776, 408, 460, 20], [776, 472, 468, 70], ...[107, 252, 401, 551, 776, 927, 1077, 1219].map(x => [x, 408, 17, 84])];
+  let front = null;
+  function drawBench(t, opp, fun) {
+    const L = opp ? K.OPP_LINE : K.KT_LINE, me = K.curBat(), P = L.filter(p => p.order !== me.order).slice(0, BENCHX.length), u = 37, [bw, bh, bb] = K.kid.BU;
+    P.forEach((p, i) => {
+      const f = faceOf(p), hot = fun > 0 && Math.sin(t / 210 + i * 1.9) > -0.35, a = K.kid.bench(t, f, opp, 0), b = K.kid.bench(t, f, opp, 1), c = hot && b || a; if (!c) return;
+      const y = 485 - (hot ? 7 * Math.abs(Math.sin(t / 150 + i)) : 1.6 * Math.sin(t / 520 + i * 2)); g.save(); g.globalAlpha *= cl((t - a.t0) / 300, 0, 1); g.drawImage(c, BENCHX[i] - bw * u / 2, y - (bh - bb) * u, bw * u, bh * u); g.restore();
+    });
+    if (!front) { const D = sheet('dugout'); front = document.createElement('canvas'); front.width = DUG.w; front.height = 140; const x = front.getContext('2d'); for (const [rx, ry, rw, rh] of RAIL) x.drawImage(D, rx, ry, rw, rh, rx, ry - 405, rw, rh); }
+    g.drawImage(front, 0, 405);
+  }
+  function drawWalk(t) {
+    const W = K.W, H = K.H, N = S.intro, P = N.plan || PLAN0, e = N.plan ? Math.max(0, t - N.t0) : 0, opp = !K.G.top, [X, Y, HT] = introSpot(W, H), wide = H < 561 && W > H, ez = k => k * k * (3 - 2 * k);
+    const warm = N.plan ? (N.warm ? 1 - ez(cl(e / 420, 0, 1)) : 0) : N.wait ? ez(cl((t - N.wait) / 450, 0, 1)) : 0;                    // 회가 바뀔 때 계단 위에서 몸풀기
+    const z1 = Math.max(W / DUG.w, H / DUG.h) * (wide ? 1.28 : 1), tx1 = cl((wide ? X : W < 700 || H > W ? W / 2 : W * 0.54) - DUG.x * z1, W - DUG.w * z1, 0), ty1 = H - DUG.h * z1, x1 = (X - tx1) / z1, y1 = (Y - ty1) / z1, h1 = HT / z1, soft = k => lp(k, k * k * (3 - 2 * k), 0.6);
+    const h0 = Math.min(DUG.tall, h1 * 0.62), a = (h1 - h0) / Math.max(24, y1 - DUG.foot), hz = DUG.foot - h0 / a;                       // 가까울수록 커지는 정도
+    const q0 = cl(e / P.step, 0, 1), q1 = cl((e - P.step) / (P.mid - P.step), 0, 1), q2 = cl((e - P.go) / (P.end - P.go), 0, 1), s = 0.5 * soft(q1) + 0.5 * soft(q2);
+    const y = hz + 1 / lp(a / h0, a / h1, s), h = a * (y - hz), x = lp(DUG.x, x1, (h - h0) / Math.max(1, h1 - h0)), n = q0 * 3, st = n >= 3 ? 3 : Math.floor(n) + cl((n % 1) * 1.6, 0, 1), up = (DUG.foot - DUG.top) * (1 - st / 3);
+    const on = (A, B) => cl(Math.min((e - A) / 160, (B - e) / 160), 0, 1), walk = N.plan ? Math.max(e < P.mid ? cl(Math.min((e + 40) / 160, (P.mid - e) / 160), 0, 1) : 0, on(P.go, P.end)) : 0, step = (Math.min(e, P.mid) + cl(e - P.go, 0, P.end - P.go)) / (opp ? 270 : 300);
+    const z = z1 * lp(1.1, 1, soft(cl((e - 200) / (P.end - 200), 0, 1))), cx = x, cy = y - up - h * 0.5, tx = cl(cx * z1 + tx1 - cx * z, W - DUG.w * z, 0), ty = cl(cy * z1 + ty1 - cy * z, H - DUG.h * z, 0);      // 처음에는 덕아웃을 가까이 비추다가 물러남
+    let sw = -1; for (const b of P.sw) if (e >= b && e < b + 1250) sw = e - b;
+    g.save(); g.translate(tx, ty); g.scale(z, z); const D = sheet('dugout');
+    g.save(); if (opp) { g.translate(DUG.w, 0); g.scale(-1, 1); } g.drawImage(D, 0, 0, DUG.w, DUG.h); drawBench(t, opp, sw > 480 || (N.plan && e < P.step) || (N.wait && !N.plan) ? 1 : 0); g.restore();
+    const l = e - P.end, al = cl(l / 400, 0, 1) * (0.5 + 0.08 * Math.sin(t / 300));
+    if (al > 0) { const q = g.createRadialGradient(x, y - h * 0.55, h * 0.1, x, y - h * 0.55, h * 0.8); q.addColorStop(0, `rgba(255,244,190,${al})`); q.addColorStop(1, 'rgba(255,244,190,0)'); g.fillStyle = q; g.fillRect(x - h, y - h * 1.4, h * 2, h * 1.7); }
+    K.kid.walkup(t, { opp, face: faceOf(K.curBat()), x, y, h, hz, up, walk, step, sw, warm, turn: lp(0, 8, s) });
+    if (l > 20 && l < 440) {                            // 헬멧이 반짝
+      const v = (l - 20) / 420, r = h * 0.1 * Math.sin(v * Math.PI); g.save(); g.translate(x - h * 0.13, y - h * 0.86); g.rotate(v * 1.2); g.fillStyle = '#fff'; g.beginPath();
+      for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, d = i % 2 ? r * 0.16 : r; g.lineTo(Math.cos(q) * d, Math.sin(q) * d); } g.fill(); g.restore();
+    }
+    g.restore();
+  }
   function drawIntro(t) {
+    if (S.intro.d3 == null || !introArt()) S.intro.d3 = walk3();
+    if (S.intro.d3 && kid()) { const M = g.getTransform(), A = g.globalAlpha; try { return drawWalk(t); } catch (e) { K.kid.fail(e); g.setTransform(M); g.globalAlpha = A; S.intro.d3 = false; if (!introArt()) return; } }
     const W = K.W, H = K.H, im = introArt(), N = S.intro, e = Math.max(0, t - N.t0), u = cl(e / N.walk, 0, 1), s = u * (2 - u) * 0.35 + u * 0.65;
     const [X, Y, HT] = introSpot(W, H), z = Math.max(W / BW, H / BH) * (W > H ? 1.14 : 1), room = BW * z - W;
     g.save(); g.translate(-room * lp(0.3, 0.56, s), H - BH * z); g.scale(z, z); put('bg'); crowd(null, t); g.restore();       // 배경도 같이 흘러감
@@ -847,11 +886,11 @@
     if (!K.G || !K.OPP) return false;
     const p = pitcherArt(), f = fieldArt(), n = introArt(); sheet('intro/k'); sheet('intro/' + oppIdx()); if (SCENE.pitch) SCENE.pitch.ok();
     if (left) return false;
-    return view === 'bat' ? !!p : view === 'field' ? !!f : view === 'intro' ? !!n && !!S.intro : false;
+    return view === 'bat' ? !!p : view === 'field' ? !!f : view === 'intro' ? !!S.intro && (!!n || walk3()) : false;
   }
-  ['field', 'field/k', 'intro/k', 'face_c', 'face_h', 'fx', 'field/skin', 'intro/skin'].forEach(sheet);      // 어느 팀과 하든 쓰는 그림은 미리
+  ['dugout', 'field', 'field/k', 'intro/k', 'face_c', 'face_h', 'fx', 'field/skin', 'intro/skin'].forEach(sheet);      // 어느 팀과 하든 쓰는 그림은 미리
   const SCENE = { bat: draw, field: drawField, intro: drawIntro };
   K.ballIm = () => I.ball;
   K.a2 = { V, cl, lp, ease, back, sheet, oppIdx, faceOf, face, fx, flame, glow, star, comet, drawBall, SCENE };
-  K.art2d = { draw: (t, view) => SCENE[view || S.view](t), get ready() { return left === 0; }, usable, SA, target, ZN, preload: pitcherArt };
+  K.art2d = { draw: (t, view) => SCENE[view || S.view](t), get ready() { return left === 0; }, usable, walk3, SA, target, ZN, preload: pitcherArt };
 })();

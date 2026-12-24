@@ -352,7 +352,7 @@
     caption, speak, audioCtx: () => AC, muted: () => MUTE, voiceBusy: () => !voiceEl.paused && !voiceEl.ended, stopVoiceEl: () => { try { voiceEl.pause(); } catch (e) {} },
     beep, fanfare, batCrack, mitt, swoosh, crowd, say, pickOne, playMusic, musicOn: () => !bgm.paused, duckMusic, stopMusic, fadeMusic, unlock,
     hud, pop, scoreUp, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
-    get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
+    get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, get OPP_LINE() { return OPP_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
 
   function buildPad() {
     const pad = $('pad'); pad.innerHTML = '';

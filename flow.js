@@ -21,6 +21,7 @@
     G.outs = 0; G.balls = 0; G.strikes = 0; G.bases = [null, null, null];
     S.runners = []; S.batterRunner = null; S.ball = null;
     S.view = G.top ? 'bat' : 'pitch';
+    if (K.art2d && K.art2d.walk3()) { S.intro = { t0: now(), walk: 1e9, dur: 1e9, swings: 0, wait: now() }; S.view = 'intro'; }      // 공수 교대 때 치는 화면이 잠깐 나오지 않게, 처음부터 덕아웃을 비춤
     resetFielders();
     K.hud();
     const half = (G.title && G.inning === 1 && G.top ? G.title + ' · ' : '') + `${G.inning}회 ${G.top ? '초' : '말'}`;
@@ -33,7 +34,7 @@
   }
 
   function startPA() {
-    const G = K.G;
+    const G = K.G, wait = S.view === 'intro' && S.intro && S.intro.wait || 0;
     G.balls = 0; G.strikes = 0; G.phase = 'intro';
     G.superUsed = false; G.superArmed = false; G.charge = false; G.chargeUsed = false;
     S.ball = null; S.batterRunner = null; S.batterPose = 'stance'; S.pitcherPose = 'set'; S.aim = null; S.pitcherT0 = 0;
@@ -44,14 +45,14 @@
     document.getElementById('song').textContent = '';
     if (G.top) {
       document.getElementById('song').textContent = b.song ? '🎵 ' + b.song : '';
-      S.intro = { t0: now(), walk: 1e9, dur: 1e9, swings: 0 }; S.view = 'intro';
+      S.intro = { t0: now(), walk: 1e9, dur: 1e9, swings: 0, wait }; S.view = 'intro';
       SET.batterURL(b).catch(() => null).then(u => {
         if (K.G !== G || K.curBat() !== b || G.phase !== 'intro') return;
         walkUp(b, u || K.cheer.any ? 17000 : 8500, u);
       });
     } else {
       K.cheer.defence();                       // KT가 던지는 동안 응원곡이 이어짐
-      walkUp(b, 4600, null);
+      S.intro = { wait }; walkUp(b, 4600, null);
     }
   }
   // ---------- 타자 등장 장면 ----------
@@ -59,7 +60,11 @@
     const G = K.G, st = G.stats[b.key] || { ab: 0, h: 0 }, el = id => document.getElementById(id);
     if (G.top) K.stopMusic();       // 앞에서 나오던 응원을 끊고 새 타자의 응원가만
     const walk = G.top ? 4600 : 3000;
-    const my = S.intro = { t0: now(), walk, dur, swings: G.top ? (dur > 9000 ? 3 : 1) : 0 };
+    const my = S.intro = { t0: now(), walk, dur, swings: G.top ? (dur > 9000 ? 3 : 1) : 0, warm: S.intro && S.intro.wait };
+    // 걸어 나오는 시간표(3D 등장): 계단 끝, 가운데에 멈춤, 다시 걷기, 앞에 섬, 연습 스윙을 시작하는 때들
+    my.plan = G.top ? { step: 900, mid: 2300, go: 3500, end: 4950, sw: [2280, 5400] } : { step: 600, mid: 1250, go: 2400, end: 3450, sw: [1230] };
+    if (G.top) for (let a = 9800; a < dur - 2200; a += 4300) my.plan.sw.push(a);
+    my.plan.sw.forEach(a => K.later(a + 500, () => { if (S.intro === my && my.d3 && S.view === 'intro') K.swoosh(); }));
     S.view = 'intro';
     el('inNo').textContent = b.no; el('inTop').textContent = `${G.top ? 'KT 위즈' : K.OPP.short} ${b.order}번 타자${b.pos ? ' · ' + b.pos : ''}`;
     el('inName').textContent = b.name;
