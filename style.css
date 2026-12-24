@@ -288,13 +288,13 @@ body.endView #cheerTV{top:calc(env(safe-area-inset-top) + 76px)}
 @media (max-height:560px) and (min-width:561px){#runs{top:150px}body.tvOn #runs{left:276px}}
 
 /* ---------- 받은 그림: 버튼 아이콘(art/icons), 표정(art/mood), 시작·결과 화면 ---------- */
-.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224s) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
+.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224t) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
 #swingBtn .ic,#throwBtn .ic{width:1.5em;height:1.5em;margin:-.1em 0 -.12em}
 .subBtn .ic{width:1.42em;height:1.42em;margin:-.12em 0 -.14em}
 #muteBtn .ic,#fsBtn2 .ic{width:34px;height:34px;margin:0;display:block}
 #muteBtn,#fsBtn2{display:grid;place-items:center;padding:0}
 .setAudio .ic,.setOrd .ic{margin:0}
-#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224s) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
+#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224t) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes moodIn{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
 body.flat #start{background:linear-gradient(rgba(5,20,50,.02),rgba(5,20,50,.16) 45%,rgba(5,20,50,.34))}
 body.flat #result{background:none}

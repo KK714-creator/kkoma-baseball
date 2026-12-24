@@ -171,7 +171,7 @@
       const spray = Math.max(-0.95, Math.min(0.95, diff / win * 0.7 + (Math.random() - 0.5) * 0.25));
       b.pending = true;
       if (G.charge) { G.charge = false; G.chargeUsed = true; S.hotUntil = now() + 900; setTimeout(() => contactAt(b, { k: 'hit', t: 'hr', super: true }, spray * 0.6), 125); }
-      else setTimeout(() => contactAt(b, contact((0.38 + 0.42 * q) * D().hit, q, !b.inZone), spray), 125);
+      else setTimeout(() => contactAt(b, contact((0.38 + 0.42 * q) * D().hit, q, !b.inZone, skill()), spray), 125);
     } else {
       b.missSwing = true;
       K.later(90, K.swoosh);
@@ -190,18 +190,21 @@
       b.swung = true; S.batterPose = 'swing'; S.swingT0 = now();
       if (con) b.pending = true;
       else K.later(110, K.swoosh);
-      if (con) setTimeout(() => contactAt(b, contact(0.42 * D().opp, 0.5, !b.inZone), (Math.random() - 0.5) * 1.5), 125);
+      if (con) setTimeout(() => contactAt(b, contact(0.42 * D().opp, 0.5, !b.inZone, skill()), (Math.random() - 0.5) * 1.5), 125);
       else b.missSwing = true;
     }, b.dur - 125);
   }
   // 볼(존 밖 공)을 치면 거의 파울이나 아웃이에요
   // 타이밍이 어긋날수록(q가 0.5보다 작을수록) 안타가 조금 줄고 내야 땅볼이나 뜬공이 조금 늘어요
-  function contact(hitP, q, outside) {
+  // 타순에 따라 1~2번은 안타가, 3~5번은 홈런과 2루타가 잘 나오고 8~9번은 조금 덜 나와요 (data.js의 ORDER)
+  const skill = () => { const b = K.curBat(); return /^bn/.test(b.key) ? [1, 0] : ORDER[b.order - 1] || [1, 0]; };
+  function contact(hitP, q, outside, B = [1, 0]) {
+    hitP *= B[0];
     const off = Math.max(0, 1 - q / 0.5);
     if (outside) hitP *= D().outHit;
     hitP *= 1 - 0.25 * off;
     if (Math.random() < hitP) {
-      const r = Math.random() + q * 0.08;
+      const r = Math.random() + q * 0.08 + B[1];
       const t = r < 0.6 ? 'single' : r < 0.84 ? 'double' : r < 0.92 ? 'triple' : 'hr';
       return { k: 'hit', t };
     }

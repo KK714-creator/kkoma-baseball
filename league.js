@@ -55,10 +55,10 @@
     const half = (X, Y) => {
       let out = 0, on = [0, 0, 0]; const ace = 0.86 + 0.28 * skill(Y.pit[1], 7);      // 작을수록 좋은 투수
       while (out < 3) {
-        const [no, n] = X.line[X.at++ % 9], s = X.st[n] || (X.st[n] = { no, ab: 0, h: 0, hr: 0, rbi: 0 }), hit = (0.25 + 0.2 * skill(n, 1)) * L.pow[X.t] * ace, x = Math.random(); let r = 0;
+        const O = ORDER[X.at % 9], [no, n] = X.line[X.at++ % 9], s = X.st[n] || (X.st[n] = { no, ab: 0, h: 0, hr: 0, rbi: 0 }), hit = (0.25 + 0.2 * skill(n, 1)) * O[0] * L.pow[X.t] * ace, x = Math.random(); let r = 0;
         const go = k => { const nb = [0, 0, 0]; on.forEach((v, i) => { if (v) { if (i + 1 + k >= 4) r++; else nb[i + k] = 1; } }); if (k >= 4) r++; else nb[k - 1] = 1; on = nb; };
         if (x < 0.07) { if (on[0]) { if (on[1]) { if (on[2]) r++; on[2] = on[1]; } on[1] = on[0]; } on[0] = 1; }
-        else { s.ab++; if (Math.random() < hit) { s.h++; const p = 0.05 + 0.24 * Math.pow(skill(n, 2), 2), y = Math.random(); if (y < p) { s.hr++; go(4); } else go(y < p + 0.04 ? 3 : y < p + 0.24 ? 2 : 1); } else { out++; if (Math.random() < 0.32 - 0.16 * (ace - 0.86) / 0.28) Y.k++; } }
+        else { s.ab++; if (Math.random() < hit) { s.h++; const p = (0.05 + 0.24 * Math.pow(skill(n, 2), 2)) * (1 + 7 * O[1]), y = Math.random(); if (y < p) { s.hr++; go(4); } else go(y < p + 0.04 ? 3 : y < p + 0.24 + O[1] ? 2 : 1); } else { out++; if (Math.random() < 0.32 - 0.16 * (ace - 0.86) / 0.28) Y.k++; } }
         s.rbi += r; X.r += r;
       }
     };
