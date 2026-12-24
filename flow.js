@@ -368,18 +368,18 @@
     const power = res.k === 'hit' ? (res.t === 'hr' ? 1 : 0.85) : res.k === 'foul' ? 0.45 : 0.65;
     K.batCrack(power);
     if (res.k === 'foul') {
+      K.flySound('foul', 0.6);
       S.ball = { mode: 'foulpop', t0: now(), dur: 700, from: b.to, dir: spray < 0 ? -1 : 1 };
       return resolve(res);
     }
     const flat = K.G.top && K.art2d && K.art2d.usable('bat'), hr = res.t === 'hr';
     const hold = flat && hr ? (res.super ? 640 : 460) : 0;      // 홈런은 맞은 순간 화면이 잠깐 멈춰요
     S.ball = { mode: 'launch', t0: now(), from: b.to, spray, up: res.t === 'ground' ? -0.3 : 1, hold, hr: hr ? (res.super ? 2 : 1) : 0, hit: res.k === 'hit' };
-    if (hold) { K.beep(62, 0.5, 'sine', 0.5); K.beep(124, 0.22, 'triangle', 0.25); }
     if (res.super) S.superHR = now();
     const go = () => {
       K.crowd(hr ? 3 : 1.6, res.k === 'hit' ? 0.3 : 0.18);
       if (res.super) S.shakeUntil = now() + 900; else if (hold) S.shakeUntil = now() + 520;
-      if (hold) K.swoosh();
+      if (res.t !== 'ground' && res.k !== 'bunt') K.flySound(hr ? 'hr' : 'hit', hr ? 0.85 : res.k === 'hit' ? 0.75 : 0.55);      // 땅볼과 번트는 날아가지 않음
       K.call(true, res.super ? 'superhit' : hr ? ['big1', 'big2'] : ['hit1', 'hit2', 'hit3', 'hit4']);
     };
     if (hold) setTimeout(go, hold); else go();

@@ -60,8 +60,8 @@
   const BUF = {};
   function loadSounds() {
     if (!AC || loadSounds.done) return; loadSounds.done = true;
-    ['hit', 'hit2', 'hit3', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small'].forEach(n => {
-      fetch('sounds/' + n + '.mp3').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
+    ['hit', 'hit2', 'hit3', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small', 'fly_foul', 'fly_hit', 'fly_hr'].forEach(n => {
+      fetch('sounds/' + n + '.mp3?v=1224z').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
         try { const pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); }
       })).then(b => { BUF[n] = b; }).catch(() => {});
     });
@@ -75,6 +75,8 @@
       return true;
     } catch (e) { return false; }
   }
+  // 공이 야구장을 날아가는 소리 (foul 빗맞음, hit 안타·뜬공, hr 홈런)
+  function flySound(kind, vol) { setTimeout(() => sfx('fly_' + kind, vol == null ? 0.8 : vol, 0.97 + Math.random() * 0.06), kind === 'hr' ? 0 : 70); }      // '딱'이 먼저 또렷하게
   // 나무 배트 "딱!"
   function batCrack(power) {
     if (power >= 1 ? sfx('hr', 1) : power < 0.5 ? sfx('foul', 0.9, 0.97 + Math.random() * 0.06) : sfx(pickOne(['hit', 'hit2', 'hit3']), 0.85 + power * 0.15, 0.97 + Math.random() * 0.06)) return;
@@ -350,7 +352,7 @@
   // 공유: 다른 부분에서 쓸 함수
   window.__K = { $, cv, ctx, S, POS, now, get G() { return G; }, get W() { return W; }, get H() { return H; },
     caption, speak, audioCtx: () => AC, muted: () => MUTE, voiceBusy: () => !voiceEl.paused && !voiceEl.ended, stopVoiceEl: () => { try { voiceEl.pause(); } catch (e) {} },
-    beep, fanfare, batCrack, mitt, swoosh, crowd, say, pickOne, playMusic, musicOn: () => !bgm.paused, duckMusic, stopMusic, fadeMusic, unlock,
+    beep, fanfare, batCrack, flySound, mitt, swoosh, crowd, say, pickOne, playMusic, musicOn: () => !bgm.paused, duckMusic, stopMusic, fadeMusic, unlock,
     hud, pop, scoreUp, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
     get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, get OPP_LINE() { return OPP_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
 
