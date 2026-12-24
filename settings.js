@@ -111,8 +111,8 @@ const SET = (function () {
     return out;
   }
   async function addMany(list, step) {
-    const ok = [], no = [], bad = [], left = [], files = []; let i = 0, when = null;
-    for (const f of list) if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) { try { files.push(...await unzip(f)); } catch (e) { bad.push(f.name.normalize('NFC')); } } else files.push(f);
+    const ok = [], no = [], bad = [], left = [], files = []; let i = 0, when = null, pack = false;
+    for (const f of list) if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) { try { files.push(...await unzip(f)); pack = true; } catch (e) { bad.push(f.name.normalize('NFC')); } } else files.push(f);
     const js = files.findIndex(f => f.name === '아빠 목소리.json'); if (js >= 0) try { when = JSON.parse(await files.splice(js, 1)[0].text()); } catch (e) {}      // 글자와 입을 맞출 시간
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}      // 넣은 음악을 브라우저가 마음대로 지우지 않게 부탁
     for (const f of files) {
@@ -121,7 +121,7 @@ const SET = (function () {
       const m = matchKey(f.name);
       if (!m) { no.push(f.name.normalize('NFC')); left.push(f); } else if (await addSong(m[0], f)) ok.push(m[1]); else bad.push(f.name.normalize('NFC'));
     }
-    return { ok, no, bad, left };
+    scan(); return { ok, no, bad, left, quiet: pack && ok.length > 0 && window.__K.cheer.packed() };
   }
   // 상황별로 넣은 음악이 하나라도 있는지
   let has = false;
@@ -159,7 +159,7 @@ const SET = (function () {
       const fs = [...mi.files]; if (!fs.length) return;
       mo.textContent = '넣는 중이에요';
       const r = await addMany(fs, (i, n) => { mo.textContent = `넣는 중이에요 (${i} / ${n})`; }); mi.value = '';
-      mo.textContent = (r.ok.length ? `${r.ok.length}곡 넣었어요: ${[...new Set(r.ok)].map(n => { const c = r.ok.filter(x => x === n).length; return c > 1 ? `${n} ${c}곡` : n; }).join(', ')}` : '넣은 곡이 없어요') + (r.no.length ? ` / 이름으로 자리를 못 찾은 곡이 ${r.no.length}개 있어요. 아래에서 골라 주세요` : '') + (r.bad.length ? ` / 저장하지 못한 파일: ${r.bad.join(', ')}` : '');
+      mo.textContent = (r.ok.length ? `${r.ok.length}곡 넣었어요: ${[...new Set(r.ok)].map(n => { const c = r.ok.filter(x => x === n).length; return c > 1 ? `${n} ${c}곡` : n; }).join(', ')}` : '넣은 곡이 없어요') + (r.no.length ? ` / 이름으로 자리를 못 찾은 곡이 ${r.no.length}개 있어요. 아래에서 골라 주세요` : '') + (r.bad.length ? ` / 저장하지 못한 파일: ${r.bad.join(', ')}` : '') + (r.quiet ? ' / 응원 영상은 빼 두었어요. 첫 화면에서 다시 넣을 수 있어요' : '');
       const lb = el.querySelector('.manyLeft'); r.left.forEach(f => { const n = f.name.normalize('NFC'); [...lb.children].filter(x => x.dataset.name === n).forEach(x => x.remove()); lb.appendChild(leftRow(f)); });
       fill();
     };

@@ -36,6 +36,7 @@
   // ---------- 전체화면 ----------
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 5000); }
+  K.toast = toast;
   function goFull(silent) {
     try {
       if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }

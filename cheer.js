@@ -29,7 +29,7 @@
   let yt = null, ready = false, failed = false, seg = null, t0 = 0, wantVol = 90, lastVol = -1;
   let locked = false, fix = 0, prep = false, prepared = false, req = 0;
   const box = document.createElement('div'); box.id = 'cheerTV';
-  box.innerHTML = '<div id="cheerPlayer"></div><p id="cheerTip" hidden>▶ 한 번 눌러주세요</p>';
+  box.innerHTML = '<div id="cheerPlayer"></div><p id="cheerTip" hidden>▶ 한 번 눌러주세요</p><button type="button" id="tvOff" aria-label="응원 영상 빼기">✕</button>';
   document.body.appendChild(box);
   const tip = box.querySelector('#cheerTip');
 
@@ -154,9 +154,15 @@
     K.unlock(); load(); prep = true; seg = [1106, 1147]; t0 = performance.now(); box.classList.add('on');
     if (ready) start();
   };
-  const label = () => { btn.textContent = on ? '📣 영상 켜짐' : '📣 영상 꺼짐'; btn.setAttribute('aria-pressed', on);
+  const label = () => { btn.textContent = on ? '📣 응원 영상 보임' : '📣 응원 영상 뺌'; btn.setAttribute('aria-pressed', on); pre.hidden = !on;
     pre.textContent = on && prepared ? '✅ 응원가 준비됨' : '▶ 응원가 준비'; };
-  btn.onclick = () => { on = !on; try { localStorage.setItem(LS, on ? 'on' : 'off'); } catch (e) {} label(); if (on) load(); else hide(); };
+  function set(v) { on = v; try { localStorage.setItem(LS, on ? 'on' : 'off'); } catch (e) {} label(); if (on) load(); else hide(); }
+  btn.onclick = () => { set(!on); K.toast(on ? '응원 영상이 경기 화면에 나와요' : '응원 영상을 뺐어요. 넣은 음악만 나와요'); };
+  // 경기 중에 영상 옆 ✕: 바로 빼고, 던지는 중이면 넣어 둔 응원곡으로 이어 줌
+  const x = box.querySelector('#tvOff'); ['pointerdown', 'mousedown', 'touchstart'].forEach(e => x.addEventListener(e, v => v.stopPropagation(), { passive: true }));
+  x.onclick = v => { v.stopPropagation(); const d = defOn; set(false); if (d) K.cheer.defence(); K.toast('영상을 뺐어요. 첫 화면에서 다시 켜요'); };
+  // 음악 꾸러미를 넣으면 영상은 저절로 뺌. 영상 단추를 직접 누른 적이 있으면 그대로 둠
+  K.cheer.packed = () => { let had = null; try { had = localStorage.getItem(LS); } catch (e) {} if (had === null) set(false); return !on; };
   label();
   document.getElementById('startBtn').addEventListener('click', load);
   document.getElementById('homeBtn').addEventListener('click', hide);

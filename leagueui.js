@@ -13,7 +13,7 @@
 
   // ---------- 처음 ----------
   function first() {
-    return `<div class="lgIntro"><img src="art/cup.webp?v=1225b" alt=""><div><b>KT 위즈를 우승시켜 주세요!</b>
+    return `<div class="lgIntro"><img src="art/cup.webp?v=1225c" alt=""><div><b>KT 위즈를 우승시켜 주세요!</b>
       <p>KT 경기만 직접 해요. 다른 팀 경기는 자동으로 끝나요.</p><p>10팀 중에 <b>4등 안</b>에 들면 가을 야구! 끝까지 이기면 우승 트로피!</p></div></div>
       <div class="lgPick"><button class="big small" data-new="9">9경기 시즌<small>모든 팀과 한 번씩</small></button><button class="big ghost small" data-new="18">18경기 시즌<small>모든 팀과 두 번씩</small></button></div>`;
   }
@@ -38,7 +38,7 @@
     }).join('');
     let top;
     if (n) top = `<b class="lgTitle">🏆 가을 야구 <small>${n.title}</small></b>${versus(n.opp)}<div class="lgGo">${diff()}<button class="big" id="lgPlay">경기 시작!</button></div>`;
-    else if (P.champ === 0) top = `<div class="lgWin"><img src="art/cup.webp?v=1225b" alt=""><div><b>KT 위즈 우승!</b><p>${LG.L.season}번째 시즌 챔피언이 됐어요!</p><button class="big small" id="lgFilm">우승 장면 다시 보기</button></div></div>`;
+    else if (P.champ === 0) top = `<div class="lgWin"><img src="art/cup.webp?v=1225c" alt=""><div><b>KT 위즈 우승!</b><p>${LG.L.season}번째 시즌 챔피언이 됐어요!</p><button class="big small" id="lgFilm">우승 장면 다시 보기</button></div></div>`;
     else top = `<div class="lgWin"><div><b>${esc(LG.team(P.champ).name)} 우승</b><p>KT는 정규 시즌 ${me.rank}등이었어요. 다음 시즌에 또 도전해요!</p></div></div>`;
     return `${top}<ol class="lgLadder">${rows}</ol>${P.champ >= 0 ? `<div class="lgPick"><button class="big small" data-new="9">다음 시즌 (9경기)</button><button class="big ghost small" data-new="18">다음 시즌 (18경기)</button></div>` : again()}`;
   }

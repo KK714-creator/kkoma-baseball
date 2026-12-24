@@ -21,7 +21,7 @@
       const r = await SET.addMany(fs, (i, n) => { p.textContent = `넣는 중이에요 (${i} / ${n})`; }); inp.value = '';
       if (!r.ok.length) { b.hidden = false; p.textContent = '넣지 못했어요. 음악 꾸러미 파일을 골라 주세요'; return; }
       await L.ready(); const sv = can ? await saved() : null;
-      p.textContent = `${r.ok.length}개 넣었어요${r.ok.includes('아빠 목소리') ? ' (아빠 목소리도 있어요)' : ''}${r.bad.length ? `. ${r.bad.length}개는 저장하지 못했어요` : ''}`; d.classList.add('done');
+      p.textContent = `${r.ok.length}개 넣었어요${r.ok.includes('아빠 목소리') ? ' (아빠 목소리도 있어요)' : ''}${r.bad.length ? `. ${r.bad.length}개는 저장하지 못했어요` : ''}${r.quiet ? '. 응원 영상은 빼 두었어요' : ''}`; d.classList.add('done');
       if (can && !(sv && sv.ok === sv.n)) wait(p, p.textContent);
     };
     L.box.appendChild(d);
