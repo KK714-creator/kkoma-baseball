@@ -24,11 +24,11 @@
       g.appendChild(b);
     });
   }
-  function begin(team) {
+  function begin(team, lg) {                            // lg = 리그 경기면 { title, noTie }
     K.unlock();
     K.hush(); K.bedOn();
     K.call(true, 'game_start');
-    K.newGame(team);
+    K.newGame(team); if (lg) Object.assign(K.G, { league: true, title: lg.title, noTie: lg.noTie }); if (K.leagueButtons) K.leagueButtons(!!lg);
     K.show('game');
     K.resize();
     K.startHalf();
@@ -49,7 +49,9 @@
   $('fsBtn2').onclick = () => goFull(false);
   $('startBtn').onclick = () => { if (!fsEl()) goFull(true); K.selTeam && begin(K.selTeam); };
   $('setBtn').onclick = () => { K.unlock(); SET.open(); };
-  $('againBtn').onclick = () => begin(K.selTeam);
+  K.begin = begin; K.quiet = () => quiet(); K.goFull = () => { if (!fsEl()) goFull(true); };
+  $('againBtn').onclick = () => { if (K.G && K.G.league) { if (K.leagueFilm()) return K.ending(); quiet(); K.openLeague(); } else begin(K.selTeam); };
+  function quiet() { K.clearTimers(); K.stopMusic(); K.hush(); K.bedOff(); S.celebrate = false; }
   $('homeBtn').onclick = () => {
     K.clearTimers(); K.stopMusic();
     K.hush(); K.bedOff();
@@ -62,7 +64,8 @@
   $('buntBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); K.onBunt(); });
   $('stealBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); K.onSteal(); });
   // 난이도 선택
-  function showDiff() { document.querySelectorAll('#diffSel button').forEach(b => b.classList.toggle('sel', b.dataset.d === K.diff())); }
+  function showDiff() { document.querySelectorAll('.diff [data-d]').forEach(b => b.classList.toggle('sel', b.dataset.d === K.diff())); }
+  K.showDiff = showDiff;
   document.querySelectorAll('#diffSel button').forEach(b => b.onclick = () => { K.setDiff(b.dataset.d); showDiff(); K.beep(660, 0.05, 'square', 0.06); });
   showDiff();
   $('throwBtn').addEventListener('click', () => K.doThrow());
@@ -75,7 +78,6 @@
       if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
         const i = Math.min(2, Math.floor((x - r.x) / (r.w / 3))), j = Math.min(2, Math.floor((y - r.y) / (r.h / 3)));
         const cell = j * 3 + i;
-        if (S.aim && S.aim.cell === cell) { K.doThrow(); return; }   // 같은 칸 한 번 더 = 던지기
         K.pickAim({ inZone: true, x: (i - 1) * 0.75, y: (j - 1) * 0.75, cell });
       } else if (y > r.y - r.h * 0.3 && y < r.y + r.h * 1.3 && (x < r.x || x > r.x + r.w)) {
         K.pickAim({ inZone: false, x: x < r.x ? -1.6 : 1.6, y: 0, cell: 9 });
@@ -92,14 +94,14 @@
     const t = performance.now();
     const G = K.G;
     const inGame = $('game').classList.contains('on');
-    const tv = $('cheerTV'), end = $('result').classList.contains('on');
+    const tv = $('cheerTV'), end = $('result').classList.contains('on'), fin = $('ending').classList.contains('on');
     document.body.classList.toggle('tvOn', !!(tv && tv.classList.contains('on')));      // 응원 창이 켜져 있으면 글자 자리를 비켜 줌
-    document.body.classList.toggle('endView', end);
+    document.body.classList.toggle('endView', end || fin);
     document.body.classList.toggle('flat', !!(K.art2d && K.art2d.usable(end ? 'result' : 'menu')));       // 시작·결과 화면도 그림으로
     $('game').classList.toggle('aimView', $('pitchUI').classList.contains('on'));
     document.body.classList.toggle('art2d', !!(G && inGame && K.art2d && K.art2d.usable(S.view)));
     try {
-      if (!G || !inGame) K.render3d(t, $('result').classList.contains('on') ? 'result' : 'menu');
+      if (!G || !inGame) K.render3d(t, fin ? 'final' : end ? 'result' : 'menu');
       else {
         const b = S.ball;
         if (b && b.mode === 'pitch' && !b.resolved && !b.pending && t - b.t0 >= b.dur + (G.top ? (K.motionLagNow || 0) : 0)) K.ballArrived(b);

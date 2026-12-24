@@ -8,9 +8,9 @@
 
   // 난이도: 공 속도, 칠 수 있는 시간, 안타 확률, 상대 타자 힘, 번트·도루 성공률
   const DIFFS = {
-    easy:   { dur: 1200, win: 280, hit: 1.15, outHit: 0.35, opp: 0.6,  buntCon: 0.95, buntHit: 0.4,  steal: 0.85, marker: true },
-    normal: { dur: 950,  win: 190, hit: 1.0,  outHit: 0.3,  opp: 0.9,  buntCon: 0.85, buntHit: 0.25, steal: 0.65, marker: false },
-    hard:   { dur: 760,  win: 130, hit: 0.85, outHit: 0.2,  opp: 1.15, buntCon: 0.7,  buntHit: 0.15, steal: 0.5,  marker: false }
+    easy:   { dur: 1200, win: 280, hit: 1.15, outHit: 0.12, opp: 0.6,  buntCon: 0.95, buntHit: 0.4,  steal: 0.85, marker: true },
+    normal: { dur: 760,  win: 130, hit: 0.85, outHit: 0.05, opp: 1.15, buntCon: 0.7,  buntHit: 0.15, steal: 0.5,  marker: false },
+    hard:   { dur: 640,  win: 95,  hit: 0.62, outHit: 0.03, opp: 1.3,  buntCon: 0.6,  buntHit: 0.1,  steal: 0.4,  marker: false }
   };
   const D = () => DIFFS[K.diff ? K.diff() : 'normal'] || DIFFS.normal;
   const ballDur = () => D().dur;
@@ -23,10 +23,10 @@
     S.view = G.top ? 'bat' : 'pitch';
     resetFielders();
     K.hud();
-    const half = `${G.inning}회 ${G.top ? '초' : '말'}`;
+    const half = (G.title && G.inning === 1 && G.top ? G.title + ' · ' : '') + `${G.inning}회 ${G.top ? '초' : '말'}`;
     const main = G.top ? 'KT 위즈 공격!' : '우리가 던질 차례!';
     K.banner(half, main, G.top ? '공이 오면 치기 버튼!' : '던질 곳을 고르고 던지기!', 2000);
-    K.call(false, 'inn' + G.inning + (G.top ? 't' : 'b'), G.top ? (G.inning === 3 ? 'last' : G.inning === 4 ? 'extra' : null) : 'team' + oppNo());
+    K.call(false, G.inning > 5 ? null : 'inn' + G.inning + (G.top ? 't' : 'b'), G.top ? (G.inning === 3 ? 'last' : G.inning === 4 ? 'extra' : null) : 'team' + oppNo());
     K.crowd(1.5, 0.15);
     if (G.top && G.inning > 1) K.later(1200, () => K.cheer.chant('half'));
     K.later(G.inning === 1 && G.top ? 5000 : G.top && K.cheer.any ? 9000 : 2900, startPA);   // 첫 회는 인사말이 있어서 조금 더
@@ -104,7 +104,7 @@
       G.phase = 'aim';
       S.aim = null; K.cheer.defence();
       K.hint('던질 곳을 골라요 👉 던지기!');
-      K.later(10000, () => { if (K.G.phase === 'aim') doThrow(); });
+      // 저절로 던지지 않음: 던지기 버튼(또는 카메라 앞 던지는 동작)을 할 때까지 기다림
     }
   }
 
@@ -194,16 +194,19 @@
       else b.missSwing = true;
     }, b.dur - 125);
   }
-  // 볼(존 밖 공)을 치면 안타가 잘 안 나오고 파울·아웃이 많아요
+  // 볼(존 밖 공)을 치면 거의 파울이나 아웃이에요
+  // 타이밍이 어긋날수록(q가 0.5보다 작을수록) 안타가 조금 줄고 내야 땅볼이나 뜬공이 조금 늘어요
   function contact(hitP, q, outside) {
+    const off = Math.max(0, 1 - q / 0.5);
     if (outside) hitP *= D().outHit;
+    hitP *= 1 - 0.25 * off;
     if (Math.random() < hitP) {
       const r = Math.random() + q * 0.08;
       const t = r < 0.6 ? 'single' : r < 0.84 ? 'double' : r < 0.92 ? 'triple' : 'hr';
       return { k: 'hit', t };
     }
-    if (Math.random() < (outside ? 0.55 : 0.28)) return { k: 'foul' };
-    return { k: 'out', t: Math.random() < 0.5 ? 'ground' : 'fly' };
+    if (Math.random() < (outside ? 0.55 : 0.28 - 0.08 * off)) return { k: 'foul' };
+    return { k: 'out', t: Math.random() < 0.5 ? 'ground' : 'fly', near: Math.random() < 0.6 * off };      // near: 뜬공이 내야에 떨어짐
   }
 
   // 공이 홈에 도착 (안 쳤거나 헛스윙)
@@ -406,7 +409,7 @@
       segs.push({ from: [L[0], 1.4, L[1]], to: [19.4, 1.4, 19.4], t0: ballAt - thr, dur: thr, peak: key === '1B' ? 0.5 : 1.5 });
       end = ballAt + 450;
     } else {
-      const key = pickOne(['LF', 'CF', 'RF', 'SS', '2B']);
+      const key = pickOne(res.near ? ['SS', '2B', '3B', '1B'] : ['LF', 'CF', 'RF', 'SS', '2B']);
       const f = POS[key];
       const L = [f[0] + (Math.random() - 0.5) * 8, f[1] + (Math.random() - 0.3) * 8];
       const dist = Math.hypot(L[0], L[1]);
@@ -463,8 +466,8 @@
     const G = K.G;
     if (!G || G.over) return;
     const sd = K.batSide(), b = K.curBat(), ktB = G.top;
-    const st = G.stats[b.key] || (G.stats[b.key] = { ab: 0, h: 0 });
-    const had = G.score[sd];
+    const st = G.stats[b.key] || (G.stats[b.key] = { ab: 0, h: 0 }); if (!st.n) Object.assign(st, { n: b.name, no: b.no, kt: ktB, hr: 0, rbi: 0 });
+    const had = G.score[sd]; G.now = { st, sd, had };              // 리그 기록용: 홈런, 타점, 삼진
     if (o.k !== 'strike' && o.k !== 'ball' && o.k !== 'foul') { G.buntArmed = false; G.stealArmed = false; }
     switch (o.k) {
       case 'bunt': {
@@ -492,7 +495,7 @@
       case 'strike':
         G.strikes++;
         if (G.strikes >= 3) {
-          G.outs++; st.ab++;
+          G.outs++; st.ab++; ko();
           K.pop('삼진!', ktB ? 'blue' : '');
           if (ktB) K.call(true, G.outs < 3 ? ['ko1', 'ko2'] : 'ko1', outLine(), K.maybe(0.4, 'a_k1', 'a_sw3'));
           else K.sayOr('v_k', pickOne(['삼진! 멋진 공이에요!', '삼진 아웃! 최고의 투구!']), true);
@@ -518,14 +521,14 @@
       case 'foul':
         if (G.strikes < 2) G.strikes++;
         else if (o.bunt) {   // 2스트라이크 번트 파울은 삼진
-          G.outs++; st.ab++; G.buntArmed = false;
+          G.outs++; st.ab++; ko(); G.buntArmed = false;
           K.pop('삼진!', 'blue'); K.call(true, 'buntk', outLine());
           return endPA(1500);
         }
         K.pop('파울', 'blue'); K.call(false, o.bunt ? 'buntfoul' : ['foul1', 'foul2', 'foul3'], cnt(), ktB && G.strikes === 2 ? K.maybe(0.25, 'a_foul') : null);
         break;
       case 'hit': {
-        st.ab++; st.h++;
+        st.ab++; st.h++; if (o.t === 'hr') st.hr++;
         const n = { single: 1, double: 2, triple: 3, hr: 4 }[o.t];
         const runs = advance(n, b);
         addRuns(sd, runs, o.t === 'hr' ? 2150 : 1400);
@@ -583,8 +586,9 @@
     if (B[0]) { if (B[1]) { if (B[2]) runs++; B[2] = B[1]; } B[1] = B[0]; }
     B[0] = b; return runs;
   }
+  function ko() { const G = K.G, p = K.curPit(), k = (G.top ? 'o' : 'k') + p.name; (G.ks[k] || (G.ks[k] = { n: p.name, no: p.no, kt: !G.top, k: 0 })).k++; }
   function endPA(wait) {
-    const G = K.G;
+    const G = K.G; if (G.now) { G.now.st.rbi += G.score[G.now.sd] - G.now.had; G.now = null; }
     G.phase = 'end';
     G.buntArmed = false; G.stealArmed = false;
     G.bat[K.batSide()]++;
@@ -603,7 +607,7 @@
       G.top = false;
     } else {
       if (G.inning >= 3 && G.score.kt !== G.score.opp) return gameOver();
-      if (G.inning >= 5) return gameOver();
+      if (G.inning >= 5 && !G.noTie) return gameOver();            // 가을 야구는 승부가 날 때까지
       G.inning++; G.top = true;
     }
     K.banner('공수 교대', G.top ? 'KT 위즈 공격!' : '수비 준비!', '', 1200);
@@ -625,7 +629,7 @@
     if (k > o) K.call(true, ['win1', 'win2'], 'a_win');
     else if (k < o) K.call(true, 'tw' + oppNo(), 'lose', 'a_lose');
     else K.call(true, 'draw');
-    S.view = 'bat'; S.celebrate = k > o;
+    S.view = 'bat'; S.celebrate = k > o; if (K.leagueEnd) K.leagueEnd(G);
     K.show('result');
   }
 

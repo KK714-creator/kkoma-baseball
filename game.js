@@ -253,7 +253,7 @@
     G = {
       inning: 1, top: true, outs: 0, balls: 0, strikes: 0, bases: [null, null, null],
       score: { kt: 0, opp: 0 }, bat: { kt: 0, opp: 0 }, phase: 'idle', timers: [], over: false,
-      stats: {}, pc: { kt: 0, opp: 0 }, pitch: null
+      stats: {}, ks: {}, pc: { kt: 0, opp: 0 }, pitch: null
     };
     S.ball = null; S.runners = []; S.batterRunner = null; S.aim = null;
     $('oppTc').textContent = OPP.short.slice(0, 2);

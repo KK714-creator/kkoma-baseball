@@ -43,8 +43,10 @@
   const target = to => [ZN.x - to[0] / 0.27 * ZN.w, ZN.y - (to[1] - 0.8) / 0.33 * ZN.h];                 // 투수 뒤에서 보니까 왼쪽·오른쪽이 반대
   function flight(b, k) {                               // k: 0 = 손, 1 = 홈. 멀어질수록 천천히 움직이는 것처럼 보임
     const to = target(b.to), e = k * 2.1 / (1 + 1.1 * k);
-    return [lp(HAND[0], to[0], e), lp(HAND[1], to[1], e) - Math.sin(cl(k, 0, 1) * Math.PI) * 26, lp(15, 7.5, e) * (b.super ? 1.35 : 1)];
+    const H0 = k3() && K.kid.rel('kpit') || HAND;
+    return [lp(H0[0], to[0], e), lp(H0[1], to[1], e) - Math.sin(cl(k, 0, 1) * Math.PI) * 26, lp(15, 7.5, e) * (b.super ? 1.35 : 1)];
   }
+  const k3 = () => K.kid && K.kid.ok();                 // 3D 선수를 쓸 수 있나
   const mitt = { x: ZN.x, y: ZN.y };                    // 지금 포수 미트가 있는 곳
   function drawPitch(b, t) {
     const k = (t - b.t0) / b.dur; if (k < 0) return;
@@ -74,6 +76,7 @@
 
   // ---------- 투수 (뒷모습) ----------
   function pitcher(im, t) {
+    if (k3()) { try { return K.kid.ktPitcher(t, faceOf(K.curPit()), K.curPit().no); } catch (e) { K.kid.fail(e); } }
     const e = S.pitcherPose === 'pitch' ? t - S.pitcherT0 : -1, no = K.curPit().no;
     const one = (n, al, dx, dy, rot, z) => al > 0 && pose(im, KP[n], PIT[0] + (dx || 0), PIT[1] + (dy || 0), PIT[2] * (z || 1), { a: al, rot, on: p => {
       const m = NUM[n]; if (no === '' || no == null) return;                                        // 등번호
@@ -122,7 +125,18 @@
     for (let i = 0; i < 6; i++) { g.strokeStyle = `rgba(255,248,225,${al * 0.16})`; g.beginPath(); g.arc(0, 0, 92, a0 + (a1 - a0) * i / 6, a1, a1 < a0); g.stroke(); }
     g.restore();
   }
+  function batter3(b, t) {
+    const o = { face: faceOf(K.curBat()), lift: 0 }, out = b && (b.mode === 'launch' || b.mode === 'foulpop');
+    if (b && b.mode === 'pitch') { o.to = target(b.to); o.lift = cl((t - b.t0 - b.dur * 0.42) / 260, 0, 1); if (b.done) o.lift = Math.min(o.lift, cl(1 - (t - b.t0 - b.dur - 300) / 320, 0, 1)); }
+    if (S.batterPose === 'swing') {
+      o.s = t - S.swingT0; if (out) { const d = Math.max(0, t - b.t0); o.s = CONTACT + (d < 60 ? d * 0.12 : d - 53); } else if (b && b.pending) o.s = Math.min(o.s, CONTACT);
+      if (b && (out || b.mode === 'pitch')) { const c = target(out ? b.from : b.to); o.aim = [c[0], c[1] + (!out && b.missSwing ? (c[1] > ZN.y ? -28 : 28) : 0)]; }
+      o.lift = o.lift || 0.8;
+    }
+    K.kid.batter(b, t, o, 'obat');
+  }
   function batter(im, b, t) {
+    if (k3()) { try { return batter3(b, t); } catch (e) { K.kid.fail(e); } }
     const who = K.curBat(), F = faceOf(who), sk = F === 5 && sheet('pitch/skin');
     const one = (n, al, dx, dy, rot, sy) => al > 0 && pose(im, OP[n], BAT[0] + (dx || 0), BAT[1] + (dy || 0), BAT[2], { a: al, rot, sy, on: p => {
       if (sk) g.drawImage(sk, p[0], 0, p[1], p[2], -p[3], -p[2], p[1], p[2]);

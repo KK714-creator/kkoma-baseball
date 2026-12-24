@@ -288,13 +288,13 @@ body.endView #cheerTV{top:calc(env(safe-area-inset-top) + 76px)}
 @media (max-height:560px) and (min-width:561px){#runs{top:150px}body.tvOn #runs{left:276px}}
 
 /* ---------- 받은 그림: 버튼 아이콘(art/icons), 표정(art/mood), 시작·결과 화면 ---------- */
-.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224f) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
+.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224r) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
 #swingBtn .ic,#throwBtn .ic{width:1.5em;height:1.5em;margin:-.1em 0 -.12em}
 .subBtn .ic{width:1.42em;height:1.42em;margin:-.12em 0 -.14em}
 #muteBtn .ic,#fsBtn2 .ic{width:34px;height:34px;margin:0;display:block}
 #muteBtn,#fsBtn2{display:grid;place-items:center;padding:0}
 .setAudio .ic,.setOrd .ic{margin:0}
-#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224f) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
+#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224r) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes moodIn{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
 body.flat #start{background:linear-gradient(rgba(5,20,50,.02),rgba(5,20,50,.16) 45%,rgba(5,20,50,.34))}
 body.flat #result{background:none}
@@ -335,3 +335,110 @@ body.tvOn #game.introView #sideBtns{display:none}
 @media (max-height:560px) and (min-width:561px){#game.aimView #pop{left:0;right:372px;font-size:clamp(32px,5vw,46px)}}
 /* 세로 휴대폰: 응원 창을 좁혀서(유튜브 최소 크기 200) 타자와 스트라이크 칸이 보이게 */
 @media (max-width:560px){#cheerTV{width:212px}#cheerTV iframe{width:200px}body.endView #cheerTV{margin-left:-106px}}
+.manyLeft .leftRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid rgba(0,0,0,.12); }
+.manyLeft .leftRow b { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.manyLeft select { flex: 0 1 200px; min-width: 0; min-height: 44px; font-size: 16px; border-radius: 10px; padding: 0 10px; }
+
+/* ---------- 리그 ---------- */
+.big.gold{background:linear-gradient(#ffcf5a,#f08a00);color:#3d1c00}
+#league{align-items:center;justify-content:center;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+.lgBox{box-sizing:border-box;width:min(720px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:20px;color:#fff;background:linear-gradient(#2c7be0,#1552b4 30%,#0c3b8e);border:3px solid #a9d8ff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 26px rgba(0,0,0,.5)}
+.lgHead{display:flex;align-items:center;gap:10px;font-size:clamp(20px,3vw,26px);flex:none}
+.lgHead b{white-space:nowrap}
+.lgHead span{font-size:14px;font-weight:700;color:#cfe6ff;word-break:keep-all;line-height:1.25}
+.lgHead button{margin-left:auto;white-space:nowrap}
+#league .big.small{font-size:17px;padding:8px 16px;min-height:46px}
+.lgTabs,.lgKinds{display:flex;gap:6px;flex:none}
+.lgTabs button,.lgKinds button{flex:1;min-width:0;border:0;border-radius:12px;min-height:46px;padding:6px 4px;font-size:18px;font-weight:900;color:#fff;background:rgba(5,24,70,.5);white-space:nowrap}
+.lgKinds{width:100%;max-width:520px}
+.lgKinds button{font-size:16px;min-height:44px}
+.lgTabs .sel,.lgKinds .sel{background:#ffd23f;color:#4a2200}
+.lgBody{min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;-webkit-overflow-scrolling:touch}
+.lgBody>*{flex:none}
+.lgBody p{margin:0;font-size:16px;font-weight:700;word-break:keep-all;line-height:1.45}
+.lgTitle{font-size:clamp(21px,3.4vw,28px);color:#ffd23f}
+.lgTitle small{font-size:.65em;color:#fff}
+.lgVs{display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vw,34px)}
+.lgVs>div{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:96px;font-size:17px}
+.lgVs em{font-size:28px;font-weight:900;color:#ffd23f}
+.lgCap{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;border:2px solid;font-style:normal;font-weight:900;font-size:11px;box-sizing:border-box}
+.lgCap.b{width:66px;height:66px;border-width:5px;font-size:22px;box-shadow:0 5px 10px rgba(0,0,0,.4)}
+.lgNow b{color:#ffd23f}.lgNow span{color:#cfe6ff}
+.lgGo{display:flex;align-items:center;justify-content:center;gap:10px 14px;flex-wrap:wrap}
+.lgGo .big{font-size:24px;min-height:58px;padding:8px 30px}
+.lgBody h4{margin:6px 0 0;font-size:15px;color:#cfe6ff}
+.lgScores,.lgLadder,.lgLead{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:4px}
+.lgScores{max-width:420px}
+.lgScores li{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;background:rgba(5,24,70,.45);border-radius:9px;padding:4px 10px;font-size:16px;color:#cfe0f5}
+.lgScores li>:first-child{text-align:right}.lgScores li>:last-child{text-align:left}
+.lgScores .w{color:#ffd23f;font-weight:900}
+.lgScores .me{background:rgba(237,28,36,.55);color:#fff}
+.lgFoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:4px}
+.lgFoot p{width:100%}
+.lgLink{border:0;background:none;color:#cfe6ff;font-size:15px;font-weight:700;text-decoration:underline;min-height:44px;padding:4px 14px}
+.lgTab{width:100%;border-collapse:collapse;font-size:16px;font-weight:700}
+.lgTab th{font-size:13px;color:#cfe6ff;padding:2px}
+.lgTab td{padding:5px 2px;border-top:1px solid rgba(255,255,255,.16);text-align:center;white-space:nowrap}
+.lgTab td:nth-child(2),.lgTab th:nth-child(2){text-align:left;padding-left:6px}
+.lgTab td .lgCap{margin-right:6px;vertical-align:middle}
+.lgTab .in td:first-child{color:#ffd23f;font-weight:900}
+.lgTab .cut td{border-bottom:3px solid #ffd23f}
+.lgTab .me td{background:rgba(237,28,36,.6)}
+.lgNote{font-size:13px!important;color:#cfe6ff}
+.lgLead{max-width:520px}
+.lgLead li{display:flex;align-items:center;gap:8px;background:rgba(5,24,70,.45);border-radius:10px;padding:5px 12px;font-size:18px;text-align:left}
+.lgLead i:first-child{width:28px;font-style:normal;font-weight:900;text-align:center}
+.lgLead li:nth-child(-n+3) i:first-child{color:#ffd23f;font-size:21px}
+.lgLead b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgLead small{margin-left:8px;font-size:13px;color:#cfe6ff}
+.lgLead em{font-style:normal;font-weight:900;color:#ffd23f}
+.lgLead .me{background:rgba(237,28,36,.6)}
+.lgLead .gap{background:none;padding:4px 0 0;justify-content:center;font-size:14px;color:#cfe6ff}
+.lgEmpty{padding:26px 0}
+.lgLadder li{background:rgba(5,24,70,.45);border:2px solid transparent;border-radius:12px;padding:6px 8px}
+.lgLadder .on{border-color:#ffd23f}
+.lgLadder li>b{font-size:16px;color:#ffd23f}
+.lgLadder li>b small{margin-left:8px;font-size:12px;color:#cfe6ff}
+.lgLadder div{display:grid;grid-template-columns:1fr 62px 1fr;align-items:center;font-size:17px;font-weight:800}
+.lgLadder em{font-style:normal;font-size:16px;line-height:1.2}
+.lgLadder .lgCap{margin-right:5px;vertical-align:middle}
+.lgLadder span small{margin-left:5px;font-size:12px;color:#cfe6ff}
+.lgLadder .w{color:#ffd23f}.lgLadder .lose{opacity:.55}.lgLadder .q{color:#cfe6ff;font-size:14px}
+.lgIntro,.lgWin{display:flex;align-items:center;justify-content:center;gap:16px;text-align:left;padding:6px}
+.lgIntro img{width:clamp(80px,18vw,130px)}.lgWin img{width:74px}
+.lgIntro b,.lgWin b{font-size:clamp(19px,3vw,24px);color:#ffd23f;word-break:keep-all}
+.lgIntro p{margin-top:6px}.lgIntro p b{font-size:1em}
+.lgWin .big{margin-top:8px}
+.lgPick{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:6px 0 10px}
+.lgPick .big small{display:block;font-size:13px;font-weight:700}
+.lgWarn{margin:0;background:#ffd23f;color:#4a2200;border-radius:10px;padding:6px 10px;font-size:14px;font-weight:800}
+@media (max-height:560px){.lgBox{gap:5px;padding:8px}.lgCap.b{width:46px;height:46px;font-size:16px;border-width:4px}.lgTabs button,.lgKinds button{min-height:44px;font-size:16px}#league .big.small{min-height:44px;padding:6px 14px;font-size:16px}.lgGo .big{min-height:50px;font-size:21px}.lgVs>div{font-size:15px}}
+@media (max-width:374px){.lgTab{font-size:14px}.lgHead span{font-size:12px}#league .diff button{padding:10px 12px;font-size:16px}}
+
+/* ---------- 우승 장면 ---------- */
+#ending{flex-direction:column;align-items:center;text-align:center;pointer-events:none}
+#ending button{pointer-events:auto}
+#endTop{display:flex;flex-direction:column;align-items:center;opacity:0;transform:scale(.4);transition:opacity .3s,transform .5s cubic-bezier(.2,1.7,.5,1)}
+#ending.t1 #endTop{opacity:1;transform:none}
+#endSmall{font-size:clamp(17px,2.4vw,26px);font-weight:900;color:#fff;text-shadow:0 2px 0 #0a2a68,0 0 10px #051440}
+#endBig{font-size:clamp(42px,8vw,92px);line-height:1.05;color:#ffd23f;-webkit-text-stroke:3px #3a1a00;paint-order:stroke fill;text-shadow:0 5px 0 #c24d00,0 10px 20px rgba(0,0,0,.5);white-space:nowrap}
+#ending.t2 #endBig{font-size:clamp(28px,4vw,46px);-webkit-text-stroke-width:2px}
+#endCard{box-sizing:border-box;margin-top:8px;max-width:min(620px,94vw);padding:8px 22px;border-radius:18px;background:rgba(6,22,66,.72);border:2px solid rgba(255,210,63,.75);opacity:0;color:#fff}
+#endCard:empty{visibility:hidden}
+#endCard.on{animation:endCard 3.3s ease both}
+@keyframes endCard{0%{opacity:0;transform:translateY(16px)}12%,88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-12px)}}
+#endCard small{font-size:16px;font-weight:800;color:#cfe6ff}
+#endCard b{display:block;font-size:clamp(24px,4vw,38px);color:#ffd23f;word-break:keep-all}
+#endCard p{margin:2px 0 0;font-size:clamp(15px,2.2vw,19px);font-weight:700;word-break:keep-all}
+#endCard .names{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center}
+#endSkip{position:absolute;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px)}
+#endRow{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 16px);display:none}
+#ending.done #endRow{display:flex}#ending.done #endSkip{display:none}
+#ending.done #endCard{display:none}
+@media (max-width:560px){#endRow .big{min-height:54px;font-size:20px;padding:10px 26px}}
+@media (max-height:560px){#ending.t2:not(.done) #endTop{display:none}#endCard{margin-top:0;padding:4px 18px}#endRow{justify-content:space-between;padding:0 14px}#endRow .big{min-height:50px;font-size:19px;padding:8px 22px}#endSkip{min-height:44px}}
+/* 눕힌 휴대폰: 시작 화면의 리그 단추는 제목 옆 오른쪽 위로 */
+@media (max-height:560px) and (min-width:561px){#start #leagueBtn{position:absolute;top:calc(env(safe-area-inset-top) + 4px);right:calc(env(safe-area-inset-right) + 14px);padding:4px 16px;font-size:16px}}
+/* 우승 장면에서 응원 영상 창이 켜져 있으면 글자를 비켜 줌 */
+@media (max-width:900px) and (min-height:561px){body.endView.tvOn #ending{padding-top:calc(env(safe-area-inset-top) + 238px)}body.endView.tvOn #ending.t2:not(.done) #endTop{display:none}}
+@media (max-height:560px) and (min-width:561px){body.endView.tvOn #ending{padding-left:276px}}

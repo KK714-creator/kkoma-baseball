@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1224f';
+  const BW = 1671, BH = 941, V = '?v=1224r';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -83,7 +83,9 @@
     }
     return PIT[i].n === PK.length ? PIT[i] : null;
   }
+  const kid = () => K.kid && K.kid.ok();
   function pitcher(t) {
+    if (kid()) { try { return K.kid.pitcher(t, pitFace()); } catch (e) { K.kid.fail(e); } }
     const p = pitcherArt(); if (!p) return;
     const F = pitFace(), e = S.pitcherPose === 'pitch' ? t - S.pitcherT0 : -1, one = (k, al, dx, dy, rot, z) => {
       if (al <= 0) return;
@@ -125,8 +127,8 @@
   // 공이 날아갈 자리 (경기 계산의 미터 좌표 → 그림 좌표)
   const target = b => [ZN.x + b.to[0] / 0.27 * ZN.w, ZN.y - (b.to[1] - 0.8) / 0.33 * ZN.h];
   function flight(b, k) {                               // k: 0 = 투수 손, 1 = 홈플레이트
-    const to = target(b), v = Math.max(0, k), e = 0.26 * v + 0.74 * Math.pow(v, 2.15);          // 손에서 바로 떠나고, 가까워질수록 빨라짐
-    return [lp(REL[0], to[0], e), lp(REL[1], to[1], e) - Math.sin(cl(k, 0, 1) * Math.PI) * 26, lp(6, 43, e)];
+    const to = target(b), RL = kid() && K.kid.rel() || REL, v = Math.max(0, k), e = 0.26 * v + 0.74 * Math.pow(v, 2.15);          // 손에서 바로 떠나고, 가까워질수록 빨라짐
+    return [lp(RL[0], to[0], e), lp(RL[1], to[1], e) - Math.sin(cl(k, 0, 1) * Math.PI) * 26, lp(6, 43, e)];
   }
   function drawBall(p, tail, gold) {
     for (let i = 6; i > 0; i--) {
@@ -148,6 +150,7 @@
     if (SA.of === to) return SA;
     const c = target({ to }), y = c[1] - (miss ? (c[1] > 500 ? 88 : -88) : 0), far = cl((c[0] - 930) * 0.55, -80, 90);
     SA.of = to; SA.l = far * 0.0013; SA.dx = far * 0.2; SA.q = 1 - 0.06 * cl((y - 520) / 120, 0, 1);
+    if (kid()) { SA.hit = [c[0], y]; return SA; }         // 3D 타자는 방망이를 공 자리로 옮겨요
     let a = -48, z = 34, m = 0, p = c;
     for (let i = 0; i < 14; i++) {
       m = (a + z) / 2; const g0 = swingPt(GRIP, m), g1 = swingPt(TIP, m), u = cl((c[0] - g0[0]) / (g1[0] - g0[0]), 0, 1.06);
@@ -327,7 +330,22 @@
     g.save(); g.translate(BP[0], BP[1]); g.rotate((deg - 34 * (1 - ease(u))) * D2R); g.translate(-BP[0], -BP[1]); put('bunt_arm'); g.restore();
     put('bunt_body'); g.restore();
   }
+  function batter3(b, t) {
+    const o = { face: faceOf(K.curBat()), lift: liftAt(b, t), blue: hot() }, out = b && (b.mode === 'launch' || b.mode === 'foulpop');
+    if (b && b.mode === 'pitch') o.to = target(b);
+    if (S.batterPose === 'bunt') {
+      if (b && b.mode === 'pitch') { const c = target(b); bunt.hit = [c[0], c[1] - 4]; bunt.aim3 = c; o.near = ((t - b.t0) / b.dur - 0.25) / 0.45; } else o.near = out ? 1 - cl((t - b.t0 - 150) / 400, 0, 1) : 0;
+      o.aim = bunt.aim3 && o.near > 0 ? bunt.aim3 : null;
+    } else if (S.batterPose === 'swing') {
+      let s = t - S.swingT0;
+      if (b && b.mode === 'pitch') swingAim(b.to, b.missSwing); else if (out) swingAim(b.from);
+      if (out) { const d = Math.max(0, t - b.t0), F = b.hold || FREEZE, c = b.hold ? 0.012 : 0.12; s = CONTACT + (d < F ? d * c : F * c + d - F); } else if (b && b.pending) s = Math.min(s, CONTACT);
+      o.s = s; o.lift = liftAt(b && b.mode === 'pitch' ? b : null, S.swingT0) || 0.6; if (b) o.aim = SA.hit;
+    }
+    K.kid.batter(b, t, o);
+  }
   function batter(b, t) {
+    if (kid()) { try { return batter3(b, t); } catch (e) { K.kid.fail(e); } }
     if (S.batterPose === 'bunt') { track.swing = false; track.seen = t; return bunting(b, t); }
     bunt.on = false;
     const sw = S.batterPose === 'swing', fresh = t - track.seen < 200;
@@ -623,6 +641,12 @@
   }
   const baseAt = p => { const P = K.PATH, c = cl(p, 0, 4), i = Math.min(3, Math.floor(c)), f = c - i; return [lp(P[i][0], P[i + 1][0], f), lp(P[i][1], P[i + 1][1], f)]; };
   const slid = r => { const b = plan.of; return r.to < 4 && !!(b && b.judge && r.to > 1 && r.to > r.from && Math.hypot(K.PATH[r.to][0] - b.judge.x, K.PATH[r.to][1] - b.judge.z) < 5); };       // 2루, 3루에서 아슬아슬하면 미끄러져 들어감
+  // 3D 주자: 땅 그림의 기울기에서 내려다보는 각도와 뛰는 방향을 구함
+  function runner3(p) {
+    const o = p.r3, c = ground(p.x, p.z), a1 = ground(p.x + 0.5, p.z), a0 = ground(p.x - 0.5, p.z), b1 = ground(p.x, p.z + 0.5), b0 = ground(p.x, p.z - 0.5), ax = a1[0] - a0[0], ay = a1[1] - a0[1], bx = b1[0] - b0[0], by = b1[1] - b0[1], s = c[2];
+    const sn = cl(Math.abs(ax * by - ay * bx) / (s * s), 0.2, 0.8), u = ax * o.dir[0] + bx * o.dir[1], v = ay * o.dir[0] + by * o.dir[1], q = sizeAt(s);
+    K.kid.runner(o.i, p.o.face, c[0], c[1] + 9 * q, TALL * q, Math.asin(sn), Math.atan2(u, v / sn), o.run, o.slide, o.t, p.o.a);
+  }
   function runners(im, t) {
     const out = [];
     S.runners.forEach((r, i) => {
@@ -634,7 +658,9 @@
       if (k === 'slide' && t - end > 520) k = 'lead';                          // 슬라이딩한 뒤 일어나기
       if (run && slid(r) && end - t < 300) { k = 'slide'; o.up = 0; o.dust = 1; }
       if (n > 0 && u >= 1 && (r.to >= 4 || r.out)) o.a = 1 - cl((t - end - (r.to >= 4 ? 150 : 550)) / 450, 0, 1);       // 홈에 들어왔거나 아웃이면 사라짐
-      if (o.a !== 0) out.push({ im, k, x: p[0], z: p[1], o, wide: 72, near: 1.5 });      // 베이스에서 수비수와 겹치면 주자가 앞에 보이게
+      const go3 = n > 0 ? ease(cl((t - r.t0) / 140, 0, 1)) * (1 - ease(cl((t - end) / 220, 0, 1))) : 0, h0 = baseAt(cl(at - 0.05 * go3, 0, 3.95)), h1 = baseAt(cl(at + 0.05, 0.05, 4));       // 서 있을 때는 다음 베이스 쪽을 봄
+      const sl = n > 0 && slid(r) ? cl((t - end + 300) / 130, 0, 1) * (1 - ease(cl((t - end - 420) / 260, 0, 1))) : 0, r3 = { i, t, dir: [h1[0] - h0[0], h1[1] - h0[1]], run: go3, slide: ease(sl) };
+      if (o.a !== 0) out.push({ im, k, x: p[0], z: p[1], o, r3, wide: 72, near: 1.5 });      // 베이스에서 수비수와 겹치면 주자가 앞에 보이게
     });
     return out;
   }
@@ -731,6 +757,7 @@
     all.forEach(p => {
       if (p.k === 'slide' && p.o.dust) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 260 + j / 3) % 1; fx('dust', c[0] + d * (70 + u * 70) * q, c[1] - (14 + 26 * u) * q, (34 + 40 * u) * q, 0.85 * (1 - u)); } }
       else if (p.o.run) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 330 + j / 3) % 1; g.fillStyle = `rgba(236,214,180,${0.5 * (1 - u)})`; g.beginPath(); g.arc(c[0] + d * (48 + u * 60) * q, c[1] - u * 16 * q, (7 + u * 13) * q, 0, 7); g.fill(); } }
+      if (p.r3 && kid()) { try { return runner3(p); } catch (e) { K.kid.fail(e); } }
       man(p.im, p.k, p.x, p.z, p.o);
     });
     const big = b && b.hr && b.kt, row = () => frontRow(im, t, cam.x - W / z / 2 - 10, cam.x + W / z / 2 + 10);
@@ -816,7 +843,7 @@
   // 그림이 다 온 화면만 2D로. 부를 때마다 다음 화면에 쓸 그림도 미리 불러 둠
   const tvOn = () => K.G.top ? !!K.cheer.on : document.body.classList.contains('tvOn');       // 응원 창 자리를 비워 둘지
   function usable(view) {
-    if (view === 'menu' || view === 'result' || view === 'pitch') { const s = SCENE[view]; return !left && !!s && s.ok(); }
+    if (view === 'menu' || view === 'result' || view === 'final' || view === 'pitch') { const s = SCENE[view]; return !left && !!s && s.ok(); }
     if (!K.G || !K.OPP) return false;
     const p = pitcherArt(), f = fieldArt(), n = introArt(); sheet('intro/k'); sheet('intro/' + oppIdx()); if (SCENE.pitch) SCENE.pitch.ok();
     if (left) return false;

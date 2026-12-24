@@ -73,7 +73,7 @@ const SET = (function () {
     const n = String(file).normalize('NFC').replace(/\.[^.]+$/, ''), sq = n.replace(/\s/g, '');
     const i = load().findIndex(p => p.name && sq.includes(p.name)); if (i >= 0 && i < 9) return ['kt' + i, load()[i].name];
     const b = [...KT_BENCH, ...KT_ROSTER].find(p => sq.includes(p.name)); if (b) return ['s_' + b.name, b.name];
-    const w = WORDS.find(x => x[0].test(n)); return w ? [w[1], SITU[w[1]][1]] : null;
+    const w = WORDS.map(x => [n.search(x[0]), x[1]]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0])[0]; return w ? [w[1], SITU[w[1]][1]] : null;      // 여러 말이 들어 있으면 가장 앞의 말
   }
   async function allKeys() {
     const d = await db(); if (!d) return [];
@@ -95,13 +95,15 @@ const SET = (function () {
     let i = 0; while (ks.includes(i ? key + '#' + i : key)) i++;
     return putAudio(i ? key + '#' + i : key, file);
   }
-  async function addMany(files) {
-    const ok = [], no = [], bad = [];
+  async function addMany(files, step) {
+    const ok = [], no = [], bad = [], left = []; let i = 0;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}      // 넣은 음악을 브라우저가 마음대로 지우지 않게 부탁
     for (const f of files) {
+      if (step) step(++i, files.length);
       const m = matchKey(f.name);
-      if (!m) no.push(f.name.normalize('NFC')); else if (await addSong(m[0], f)) ok.push(m[1]); else bad.push(f.name.normalize('NFC'));
+      if (!m) { no.push(f.name.normalize('NFC')); left.push(f); } else if (await addSong(m[0], f)) ok.push(m[1]); else bad.push(f.name.normalize('NFC'));
     }
-    return { ok, no, bad };
+    return { ok, no, bad, left };
   }
   // 상황별로 넣은 음악이 하나라도 있는지
   let has = false;
@@ -129,7 +131,7 @@ const SET = (function () {
         <div class="setHead"><b>⚙️ KT 선수·음악 설정</b><button id="setClose" class="big small">완료</button></div>
         <p class="setNote">이름·등번호·곡 제목을 고치고, 등장곡 음악 파일(mp3 등)을 넣으면 그 선수가 나올 때 재생돼요. 지금 쓰는 기기의 이 브라우저에만 저장됩니다.</p>
         <div class="setMany"><label class="fileBtn">🎵 여러 곡 한꺼번에 넣기<input type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav"></label>
-          <p>파일 이름에 <b>선수 이름</b>이나 <b>안타, 풀카운트, 볼넷, 득점, 홈런, 공격, 승리</b>가 들어 있으면 알아서 자리를 찾아가요. 상황에는 여러 곡을 넣을 수 있고, 번갈아 나와요.</p><p class="many" role="status"></p></div>
+          <p>파일 이름에 <b>선수 이름</b>이나 <b>안타, 풀카운트, 볼넷, 득점, 홈런, 공격, 던질 때, 승리</b>가 들어 있으면 알아서 자리를 찾아가요. 아이클라우드 폴더에서 모두 골라도 돼요. 상황에는 여러 곡을 넣을 수 있고, 번갈아 나와요.</p><p class="many" role="status"></p><div class="manyLeft"></div></div>
         <div id="setList"></div>
       </div>`;
     document.body.appendChild(el);
@@ -138,10 +140,21 @@ const SET = (function () {
     mi.onchange = async () => {
       const fs = [...mi.files]; if (!fs.length) return;
       mo.textContent = '넣는 중이에요';
-      const r = await addMany(fs); mi.value = '';
-      mo.textContent = (r.ok.length ? `${r.ok.length}곡 넣었어요: ${r.ok.join(', ')}` : '넣은 곡이 없어요') + (r.no.length ? ` / 자리를 못 찾은 파일: ${r.no.join(', ')}` : '') + (r.bad.length ? ` / 저장하지 못한 파일: ${r.bad.join(', ')}` : '');
+      const r = await addMany(fs, (i, n) => { mo.textContent = `넣는 중이에요 (${i} / ${n})`; }); mi.value = '';
+      mo.textContent = (r.ok.length ? `${r.ok.length}곡 넣었어요: ${[...new Set(r.ok)].map(n => { const c = r.ok.filter(x => x === n).length; return c > 1 ? `${n} ${c}곡` : n; }).join(', ')}` : '넣은 곡이 없어요') + (r.no.length ? ` / 이름으로 자리를 못 찾은 곡이 ${r.no.length}개 있어요. 아래에서 골라 주세요` : '') + (r.bad.length ? ` / 저장하지 못한 파일: ${r.bad.join(', ')}` : '');
+      const lb = el.querySelector('.manyLeft'); r.left.forEach(f => { const n = f.name.normalize('NFC'); [...lb.children].filter(x => x.dataset.name === n).forEach(x => x.remove()); lb.appendChild(leftRow(f)); });
       fill();
     };
+  }
+  // 이름으로 자리를 못 찾은 곡: 선수나 상황을 직접 고름
+  function leftRow(f) {
+    const d = document.createElement('div'), s = document.createElement('select'), b = document.createElement('b'); d.className = 'leftRow'; d.dataset.name = f.name.normalize('NFC');
+    b.textContent = '🎵 ' + f.name.normalize('NFC'); s.setAttribute('aria-label', f.name.normalize('NFC') + ' 넣을 자리');
+    const put = (box, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; box.appendChild(o); }, group = t => { const o = document.createElement('optgroup'); o.label = t; s.appendChild(o); return o; };
+    put(s, '', '어디에 넣을까요?'); const g1 = group('상황'), g2 = group('선수'), g3 = group('대타 선수');
+    Object.keys(SITU).forEach(k => put(g1, k, SITU[k][1])); load().slice(0, 9).forEach((p, i) => put(g2, 'kt' + i, p.name)); KT_BENCH.forEach(p => put(g3, 's_' + p.name, p.name));
+    s.onchange = async () => { if (!s.value) return; s.disabled = true; if (await addSong(s.value, f)) { d.remove(); fill(); } else { s.disabled = false; s.value = ''; b.textContent = '저장하지 못했어요: ' + f.name.normalize('NFC'); } };
+    d.append(b, s); return d;
   }
   // 넣은 곡 한 줄 (상황별 곡, 대타 선수 곡)
   function songRow(key, title) {

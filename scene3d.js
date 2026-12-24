@@ -14,13 +14,14 @@
   if (!window.THREE) { no3d('3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
   const glc = document.getElementById('gl');
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
   catch (e) { no3d('이 기기나 브라우저에서는 3D 화면을 켤 수 없어요. 아이패드 사파리에서 열거나, 앱을 모두 닫고 다시 열어 주세요.'); return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  K.gl3 = renderer;                                     // 3D 선수(kid3d.js)도 이 판을 같이 써요
   const scene = new THREE.Scene();
   const stadium = ST.build(scene);
   const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 900);
-  window.__onResize = (w, h) => { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  window.__onResize = (w, h) => { K.gl3big = true; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   window.__onResize(window.innerWidth, window.innerHeight);
 
   // ---------- 선수 ----------
@@ -188,7 +189,7 @@
       const bx = fb ? fb.p[0] : 0, bz = fb ? -fb.p[2] : -20;
       wantLook.set(bx * 0.55, fb ? Math.min(fb.p[1] * 0.7, 24) : 0, Math.min(-14, bz * 0.75 - 6));
       wantPos.set(wantLook.x * 0.6, 34, wantLook.z + 56); fov = 46;
-    } else if (view === 'result') { wantPos.set(0, 5.5, -6); wantLook.set(0, 2.2, -18.4); fov = 42; }
+    } else if (view === 'result' || view === 'final') { wantPos.set(0, 5.5, -6); wantLook.set(0, 2.2, -18.4); fov = 42; }
     else { // 메뉴: 경기장을 천천히 돌아봄
       const a = t / 9000;
       wantLook.set(0, 4, -32); wantPos.set(Math.sin(a) * 62, 30 + Math.sin(a * 0.7) * 6, -32 + Math.cos(a) * 62); fov = 45;
@@ -398,8 +399,8 @@
     fxReset();
     let batterP = null;
     SIZE = view === 'field' ? 3.3 : view === 'menu' ? 2.6 : 1.85;
-    if (!G || view === 'menu' || view === 'result') {
-      const cheer = view === 'result' && S.celebrate;
+    if (!G || view === 'menu' || view === 'result' || view === 'final') {
+      const cheer = (view === 'result' || view === 'final') && S.celebrate;
       if (!S.fielders.length) K.resetFielders();
       if (cheer) {
         // 마운드에 모여 기뻐하는 KT 선수들
@@ -475,6 +476,7 @@
       setCam(view, t);
     }
     endFrame();
+    if (!K.gl3big) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6)); renderer.outputEncoding = THREE.LinearEncoding; window.__onResize(K.W, K.H); renderer.setViewport(0, 0, K.W, K.H); }
     renderer.render(scene, cam);
     // 덧그림
     if (G && view === 'bat') ring(t);
