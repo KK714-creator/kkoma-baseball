@@ -23,10 +23,10 @@
     walk(document.body);
     new MutationObserver(m => m.forEach(x => x.type === 'characterData' ? swap(x.target) : x.addedNodes.forEach(walk))).observe(document.body, { childList: true, characterData: true, subtree: true });
   };
-  im.src = 'art/icons.webp?v=1224r';
+  im.src = 'art/icons.webp?v=1224s';
 
   // 표정: 큰 글자 앞에 KT 아이 얼굴. 0 활짝 1 환호 2 감동 3 윙크 4 집중 5 깜짝 6 아쉬움 7 울먹 8 다시 힘내기
-  const mood = new Image(); let ok = false; mood.onload = () => { ok = true; }; mood.src = 'art/mood.webp?v=1224r';
+  const mood = new Image(); let ok = false; mood.onload = () => { ok = true; }; mood.src = 'art/mood.webp?v=1224s';
   window.__mood = (text, cls, kt) => {                  // kt = 지금 KT가 치는 중
     if (!ok) return null;
     const bad = /red/.test(cls || ''), hit = /안타|루타/.test(text);

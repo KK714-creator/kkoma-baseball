@@ -8,7 +8,7 @@
 
   // 난이도: 공 속도, 칠 수 있는 시간, 안타 확률, 상대 타자 힘, 번트·도루 성공률
   const DIFFS = {
-    easy:   { dur: 1200, win: 280, hit: 1.15, outHit: 0.12, opp: 0.6,  buntCon: 0.95, buntHit: 0.4,  steal: 0.85, marker: true },
+    easy:   { dur: 950,  win: 190, hit: 1.0,  outHit: 0.08, opp: 0.9,  buntCon: 0.85, buntHit: 0.25, steal: 0.65, marker: true },
     normal: { dur: 760,  win: 130, hit: 0.85, outHit: 0.05, opp: 1.15, buntCon: 0.7,  buntHit: 0.15, steal: 0.5,  marker: false },
     hard:   { dur: 640,  win: 95,  hit: 0.62, outHit: 0.03, opp: 1.3,  buntCon: 0.6,  buntHit: 0.1,  steal: 0.4,  marker: false }
   };
