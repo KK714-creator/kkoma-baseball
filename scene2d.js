@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1225e';
+  const BW = 1671, BH = 941, V = '?v=1225f';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -889,7 +889,7 @@
     const L = opp ? K.OPP_LINE : K.KT_LINE, me = K.curBat(), P = L.filter(p => p.order !== me.order).slice(0, BENCHX.length), u = 37, [bw, bh, bb] = K.kid.BU;
     P.forEach((p, i) => {
       const f = faceOf(p), hot = fun > 0 && Math.sin(t / 210 + i * 1.9) > -0.35, a = K.kid.bench(t, f, opp, 0), b = K.kid.bench(t, f, opp, 1), c = hot && b || a; if (!c) return;
-      const y = 485 - (hot ? 7 * Math.abs(Math.sin(t / 150 + i)) : 1.6 * Math.sin(t / 520 + i * 2)); g.save(); g.globalAlpha *= cl((t - a.t0) / 300, 0, 1); g.drawImage(c, BENCHX[i] - bw * u / 2, y - (bh - bb) * u, bw * u, bh * u); g.restore();
+      const y = 485 - (hot ? 7 * Math.abs(Math.sin(t / 150 + i)) : 1.6 * Math.sin(t / 520 + i * 2)); g.save(); g.globalAlpha *= cl((t - (a || b).t0) / 300, 0, 1); g.drawImage(c, BENCHX[i] - bw * u / 2, y - (bh - bb) * u, bw * u, bh * u); g.restore();
     });
     if (!front) { const D = sheet('dugout'); front = document.createElement('canvas'); front.width = DUG.w; front.height = 140; const x = front.getContext('2d'); for (const [rx, ry, rw, rh] of RAIL) x.drawImage(D, rx, ry, rw, rh, rx, ry - 405, rw, rh); }
     g.drawImage(front, 0, 405);

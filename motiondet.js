@@ -1,6 +1,6 @@
 // ===== 몸 동작 판별 (카메라 관절 좌표 → 게임 동작) =====
 // 입력: MediaPipe 포즈 관절 33개 (x, y: 0~1 화면 비율, 카메라 원본 기준)
-// 출력 이벤트: { type: 'swing', weak: 뒤로 당기는 것일 수도 있음, ago: 몇 ms 전 움직임인지 } | { type: 'pitch', cell: 0~8 } | { type: 'super' } | { type: 'bunt' } | { type: 'steal' } | { type: 'go' } (배트를 카메라 쪽으로 내밂)
+// 출력 이벤트: { type: 'swing', weak: 뒤로 당기는 것일 수도 있음, ago: 몇 ms 전 움직임인지 } | { type: 'pitch', cell: 0~8 } | { type: 'super' } | { type: 'bunt' } | { type: 'steal' } | { type: 'go' } (등장 화면에서 팔이나 배트를 카메라 쪽으로 뻗음)
 (function (root) {
   const NOSE = 0, LS = 11, RS = 12, LW = 15, RW = 16, LH = 23, RH = 24;
   const SENS = {                       // 민감도별 기준 (어깨너비/초)
@@ -16,6 +16,7 @@
       this.swCool = 0;                 // 휘두르기 쉬는 시간
       this.weak = null;                // 뒤로 당기는 것인지 휘두른 것인지 아직 모르는 움직임
       this.seenT = -1e9;
+      this.point = 0;                  // 팔을 뻗어 바로 시작한 때
       this.hold = {};
       this.sens = (opt && opt.sens) || 'normal';
       this.mode = 'bat';               // 'bat' | 'pitch' | 'intro'(타자 등장)
@@ -47,6 +48,9 @@
       while (this.hist.length && t - this.hist[0].t > 900) this.hist.shift();
       const ev = this.late(t);
       const C = SENS[this.sens];
+      if (this.point) {                 // 바로 시작하려고 뻗은 팔을 내리는 중: 다 내리고 0.45초까지는 던지기나 휘두르기로 보지 않음
+        if (this.toCam(world) !== false && t - this.point < 6000) { this.thCool = Math.max(this.thCool, t + 450); this.swCool = Math.max(this.swCool, t + 450); } else this.point = 0;
+      }
       if (this.mode === 'bat') { const w = this.swing(s, t, C); if (w) { ev.push(w); if (!w.weak) this.hold = {}; return { seen: true, events: ev }; } }
       const past = ms => { for (let i = this.hist.length - 1; i >= 0; i--) if (t - this.hist[i].t >= ms) return this.hist[i]; return this.hist[0]; };
       const a = past(110), far = past(260);
@@ -98,7 +102,7 @@
       if (this.mode === 'pitch') { delete poses.steal; delete poses.bunt; }       // 손을 들고 겨누거나 글러브 앞에 모은 것을 도루나 번트로 알고 쉬지 않게
       const need = { super: 600, steal: 800, bunt: 900, go: 400 };
       for (const p in poses) {
-        if (poses[p]) { if (!this.hold[p]) this.hold[p] = t; if (t - this.hold[p] > need[p]) { ev.push({ type: p }); this.hold = {}; this.cool = t + 1500; this.swCool = Math.max(this.swCool, t + (p === 'go' ? 900 : 200)); break; } }
+        if (poses[p]) { if (!this.hold[p]) this.hold[p] = t; if (t - this.hold[p] > need[p]) { ev.push({ type: p }); if (p === 'go') this.point = t; this.hold = {}; this.cool = t + 1500; this.swCool = Math.max(this.swCool, t + (p === 'go' ? 900 : 200)); break; } }
         else delete this.hold[p];
       }
       return { seen: true, events: ev, holding: Object.keys(this.hold) };

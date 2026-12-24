@@ -103,7 +103,7 @@ function draw(res) {
   $('camMsg').textContent = !seen ? '몸 전체가 보이게 서 주세요' :
     res.throwing ? '던지는 중!' :
     (res.holding && res.holding.length) ? ({ super: '두 손 번쩍 유지…', bunt: '번트 자세 유지…', steal: '한 손 번쩍 유지…', go: '그대로 잠깐…' })[res.holding[0]] :
-    intro() ? '배트 내밀기 = 바로 시작' :
+    intro() ? (G.top ? '배트 내밀기 = 바로 시작' : '팔 뻗기 = 바로 시작') :
     (G && !G.top ? '던지는 동작 = 투구' : '휘두르기 = 치기');
 }
 
