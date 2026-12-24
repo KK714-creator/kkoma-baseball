@@ -31,7 +31,7 @@ async function start() {
       try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
       catch (e) { landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')); }
     }
-    on = true; msg = ''; K.motionLagNow = LAG;
+    on = true; msg = ''; wait();
     $('camBox').classList.add('on');
     requestAnimationFrame(loop);
   } catch (e) {
@@ -43,7 +43,7 @@ async function start() {
   busy = false; panel();
 }
 function stop() {
-  on = false; K.motionLagNow = 0;
+  on = false; wait();
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   $('camBox').classList.remove('on');
   panel();
@@ -54,31 +54,36 @@ function loop() {
   if (!on) return;
   const t = performance.now();
   if (video.readyState >= 2 && t - lastT > 30) {
-    lastT = t;
-    let lm = null;
-    try { const r = landmarker.detectForVideo(video, t); lm = r && r.landmarks && r.landmarks[0]; } catch (e) {}
+    if (lastT) gap += (Math.min(200, t - lastT) - gap) * 0.1;      // 사진 한 장을 보는 데 걸리는 시간. 느린 기기는 그만큼 더 기다려 줌
+    lastT = t; wait();
+    let lm = null, wl = null;
+    try { const r = landmarker.detectForVideo(video, t); lm = r && r.landmarks && r.landmarks[0]; wl = r && r.worldLandmarks && r.worldLandmarks[0]; } catch (e) {}
     lastLm = lm;
     const G = K.G;
-    det.setMode(G && !G.top ? 'pitch' : 'bat');
-    const res = det.push(lm, t);
+    det.setMode(intro() ? 'intro' : G && !G.top ? 'pitch' : 'bat');
+    const res = det.push(lm, t, wl);
     seen = res.seen;
     res.events.forEach(handle);
     draw(res);
   }
   requestAnimationFrame(loop);
 }
+const intro = () => !!K.G && K.G.phase === 'intro' && K.S.view === 'intro';
+let gap = 33;
+const wait = () => { K.motionLagNow = on ? LAG + Math.round(Math.max(0, Math.min(120, gap - 33))) : 0; K.motionHold = on ? K.motionLagNow + 60 : 0; };
 function handle(e) {
   const G = K.G, S = K.S;
   if (!G || G.over || !$('game').classList.contains('on')) return;
   flashUntil = performance.now() + 400;
-  if (e.type === 'swing' && G.top && S.view === 'bat') K.onSwing({ lag: LAG });
+  if (e.type === 'swing' && G.top && S.view === 'bat') K.onSwing({ cam: true, lag: K.motionLagNow, weak: e.weak, ago: e.ago });
+  else if (e.type === 'go') { if (intro()) $('introSkip').click(); }
   else if (e.type === 'pitch' && !G.top && G.phase === 'aim') {
     K.pickAim({ inZone: true, x: (e.col - 1) * 0.75, y: (e.row - 1) * 0.75, cell: e.cell });
     setTimeout(() => K.doThrow(), 120);
   } else if (e.type === 'super') {
     const b = $(G.top ? 'chargeBtn' : 'superBtn');
     if (b && b.style.display !== 'none') b.dispatchEvent(new Event('pointerdown'));
-  } else if (e.type === 'bunt' && G.top) K.onBunt();
+  } else if (e.type === 'bunt' && G.top) K.onBunt(true);
   else if (e.type === 'steal' && G.top) K.onSteal();
 }
 
@@ -97,7 +102,8 @@ function draw(res) {
   const G = K.G;
   $('camMsg').textContent = !seen ? '몸 전체가 보이게 서 주세요' :
     res.throwing ? '던지는 중!' :
-    (res.holding && res.holding.length) ? ({ super: '두 손 번쩍 유지…', bunt: '번트 자세 유지…', steal: '한 손 번쩍 유지…' })[res.holding[0]] :
+    (res.holding && res.holding.length) ? ({ super: '두 손 번쩍 유지…', bunt: '번트 자세 유지…', steal: '한 손 번쩍 유지…', go: '그대로 잠깐…' })[res.holding[0]] :
+    intro() ? '배트 내밀기 = 바로 시작' :
     (G && !G.top ? '던지는 동작 = 투구' : '휘두르기 = 치기');
 }
 
@@ -111,7 +117,7 @@ function panel() {
   $('motionMsg').textContent = msg;
 }
 $('motionBtn').onclick = () => (on ? stop() : start());
-$('lagDown').onclick = () => { LAG = Math.max(0, LAG - 20); K.motionLagNow = on ? LAG : 0; save(); panel(); };
-$('lagUp').onclick = () => { LAG = Math.min(400, LAG + 20); K.motionLagNow = on ? LAG : 0; save(); panel(); };
+$('lagDown').onclick = () => { LAG = Math.max(0, LAG - 20); wait(); save(); panel(); };
+$('lagUp').onclick = () => { LAG = Math.min(400, LAG + 20); wait(); save(); panel(); };
 document.querySelectorAll('#sensSel button').forEach(b => b.onclick = () => { SENS = b.dataset.s; det.setSens(SENS); save(); panel(); });
 panel();

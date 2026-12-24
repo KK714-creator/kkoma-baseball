@@ -6,7 +6,7 @@
   try { if (localStorage.getItem('kidball.unlock') === LOCK_HASH) return; } catch (e) {}
   const box = document.createElement('div');
   box.id = 'lock';
-  box.innerHTML = '<div class="lockIn"><b>⚾ 꼬마 야구</b><p>비밀번호 4자리</p><div id="lockDots"></div><div id="lockPad"></div></div>';
+  box.innerHTML = '<div class="lockIn"><b>⚾ 아빠의 크리스마스선물</b><p>비밀번호 4자리</p><div id="lockDots"></div><div id="lockPad"></div></div>';
   document.body.appendChild(box);
   let code = '';
   const dots = () => { document.getElementById('lockDots').textContent = '●'.repeat(code.length) + '○'.repeat(4 - code.length); };

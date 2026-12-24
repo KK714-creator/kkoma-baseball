@@ -174,7 +174,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 
 #lock{position:fixed;inset:0;z-index:100;background:linear-gradient(#1b4f8a,#0b2a4a);display:grid;place-items:center;color:#fff}
 .lockIn{text-align:center}
-.lockIn b{font-size:36px}
+.lockIn b{font-size:min(36px,7.4vw)}
 .lockIn p{font-size:18px;opacity:.85}
 #lockDots{font-size:30px;letter-spacing:10px;margin:8px 0 16px}
 #lockPad{display:grid;grid-template-columns:repeat(3,80px);gap:12px}
@@ -289,13 +289,13 @@ body.endView #cheerTV{top:calc(env(safe-area-inset-top) + 76px)}
 @media (max-height:560px) and (min-width:561px){#runs{top:150px}body.tvOn #runs{left:276px}}
 
 /* ---------- 받은 그림: 버튼 아이콘(art/icons), 표정(art/mood), 시작·결과 화면 ---------- */
-.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224x) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
+.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1224y) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
 #swingBtn .ic,#throwBtn .ic{width:1.5em;height:1.5em;margin:-.1em 0 -.12em}
 .subBtn .ic{width:1.42em;height:1.42em;margin:-.12em 0 -.14em}
 #muteBtn .ic,#fsBtn2 .ic{width:34px;height:34px;margin:0;display:block}
 #muteBtn,#fsBtn2{display:grid;place-items:center;padding:0}
 .setAudio .ic,.setOrd .ic{margin:0}
-#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224x) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
+#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1224y) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes moodIn{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
 body.flat #start{background:linear-gradient(rgba(5,20,50,.02),rgba(5,20,50,.16) 45%,rgba(5,20,50,.34))}
 body.flat #result{background:none}
@@ -491,3 +491,41 @@ body.tvOn #resTitle{font-size:36px}body.tvOn #resScore{font-size:25px}body.tvOn 
 #result .row{margin-top:6px;gap:10px;flex-wrap:nowrap}#result .big{min-height:56px;padding:10px 24px;font-size:20px;white-space:nowrap}
 }
 @media (max-width:374px){#sb{gap:2px 5px;padding:6px 7px}}
+
+/* 긴 제목이 휴대폰에서 두 줄로 갈라지지 않게 */
+.logo{white-space:nowrap}
+@media (max-width:560px){#start .logo{font-size:min(36px,8.6vw)}}
+
+/* 아빠의 영상편지 (잠금 화면 #lock은 이보다 위) */
+#letter{position:fixed;inset:0;z-index:90;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(rgba(6,12,40,.35),rgba(6,12,40,.55)),url(art/finale.webp?v=1224y) center/cover #0a1433;transition:opacity .42s;-webkit-user-select:none;user-select:none;word-break:keep-all}
+#letter.bye{opacity:0;pointer-events:none}
+#letter .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+#letter .cover{position:absolute;inset:0;display:grid;place-items:center;cursor:pointer;z-index:5}
+#letter.on .cover,#letter:not(.on) .film{display:none}
+.envelope{width:min(86vw,440px);box-sizing:border-box;padding:clamp(16px,4vh,34px) 20px;border-radius:24px;background:linear-gradient(#c8202c,#97131d);border:4px solid #ffe08a;box-shadow:0 16px 44px rgba(0,0,0,.5);display:grid;justify-items:center;gap:clamp(8px,2vh,16px)}
+.envelope small{font-size:17px;font-weight:800;color:#ffe9b8}.envelope b{font-size:clamp(28px,8vw,40px);line-height:1.2;font-weight:900;text-shadow:0 3px 0 rgba(0,0,0,.3)}.envelope em{font-style:normal;font-size:18px;font-weight:800}
+.envelope .play{width:92px;height:92px;border-radius:50%;border:0;background:#fff;display:grid;place-items:center;box-shadow:0 6px 0 rgba(0,0,0,.28);animation:ltBeat 1s ease-in-out infinite alternate;cursor:pointer}
+.envelope .play i{width:0;height:0;border-left:34px solid #c8202c;border-top:22px solid transparent;border-bottom:22px solid transparent;margin-left:9px}
+@keyframes ltBeat{to{transform:scale(1.09)}}
+#letter .film{position:absolute;inset:0;animation:ltIn .5s}
+@keyframes ltIn{from{opacity:0}}
+#letter .frame{position:absolute;inset:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);pointer-events:none;--c:rgba(255,255,255,.8);background:linear-gradient(var(--c) 0 0) 0 0/34px 4px,linear-gradient(var(--c) 0 0) 0 0/4px 34px,linear-gradient(var(--c) 0 0) 100% 0/34px 4px,linear-gradient(var(--c) 0 0) 100% 0/4px 34px,linear-gradient(var(--c) 0 0) 0 100%/34px 4px,linear-gradient(var(--c) 0 0) 0 100%/4px 34px,linear-gradient(var(--c) 0 0) 100% 100%/34px 4px,linear-gradient(var(--c) 0 0) 100% 100%/4px 34px;background-repeat:no-repeat}
+#letter .rec{position:absolute;left:calc(env(safe-area-inset-left) + 28px);top:calc(env(safe-area-inset-top) + 26px);font-size:16px;font-weight:800;display:flex;align-items:center;gap:7px;text-shadow:0 1px 3px #000}
+#letter .rec i{width:12px;height:12px;border-radius:50%;background:#ff3b3b;animation:ltRec 1s steps(2) infinite}@keyframes ltRec{50%{opacity:.15}}
+#letter .words{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 7.5vh);z-index:3;pointer-events:none}
+#letter .words p,#letter .words h2{margin:0;font-weight:900;line-height:1.18;paint-order:stroke fill;-webkit-text-stroke:.14em #14224d;min-height:1.18em;white-space:nowrap}
+#letter .words p{font-size:min(9vw,7.6vh,92px)}#letter .words h2{font-size:min(12vw,11vh,140px);color:#ffd84a;-webkit-text-stroke-color:#8c1019}
+#letter.merry .words h2{animation:ltPop .5s}@keyframes ltPop{from{transform:scale(.6)}60%{transform:scale(1.06)}}
+#letter .dad{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 3vh);height:min(66vh,150vw);aspect-ratio:.6;transform:translateX(-50%);z-index:2;animation:ltUp .7s cubic-bezier(.2,1.3,.5,1)}
+@keyframes ltUp{from{transform:translate(-50%,60%)}}
+#letter .pose{position:absolute;inset:0;opacity:0;transform-origin:50% 100%}
+#letter .pose.on{opacity:1;animation:ltPose .35s,ltSway 1.5s ease-in-out .35s infinite alternate}
+@keyframes ltPose{from{transform:scale(.92,1.06)}60%{transform:scale(1.04,.97)}}@keyframes ltSway{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg) scaleY(1.012)}}
+#letter .pose img{position:absolute;left:50%;bottom:0;height:100%;transform:translateX(-50%)}
+#letter .arm{transform-origin:77.2% 43.5%;animation:ltWave .42s ease-in-out infinite alternate}@keyframes ltWave{from{transform:translateX(-50%) rotate(-8deg)}to{transform:translateX(-50%) rotate(10deg)}}
+#letter .fa,#letter .fo,#letter .fm,#letter .fz{visibility:hidden}#letter .dad[data-m=a] .fa,#letter .dad[data-m=o] .fo,#letter .dad[data-m=m] .fm,#letter .dad.blink .fz{visibility:visible}
+#letter .open{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 4vh);transform:translateX(-50%);z-index:6;border:0;border-radius:999px;padding:14px 34px;min-height:60px;font-size:24px;font-weight:900;white-space:nowrap;color:#5a2b00;background:linear-gradient(#ffe37a,#ffb52e);box-shadow:0 6px 0 #b86d08,0 12px 22px rgba(0,0,0,.45);opacity:0;pointer-events:none;cursor:pointer}
+#letter.ready .open{opacity:1;pointer-events:auto;animation:ltOpen .8s ease-in-out infinite alternate}@keyframes ltOpen{to{transform:translateX(-50%) scale(1.06)}}
+#letterSkip{position:absolute;right:calc(env(safe-area-inset-right) + 24px);top:calc(env(safe-area-inset-top) + 20px);z-index:7;border:0;border-radius:999px;min-height:44px;padding:8px 18px;font-size:16px;font-weight:800;color:#fff;background:rgba(10,20,50,.6);cursor:pointer}
+/* TV처럼 큰 화면: 멀리서도 보이게 */
+@media (min-width:1500px) and (min-height:800px){.envelope{zoom:1.7}#letter .open,#letterSkip,#letter .rec{zoom:1.6}}

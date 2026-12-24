@@ -1,0 +1,81 @@
+// ===== 아빠의 영상편지 (게임을 열면 한 번 나오고, 끝나면 팀 고르는 화면으로) =====
+// 그림: art/dad1.webp(손 흔들기), dad1_arm.webp(흔드는 팔), dad2.webp(하트), dad3.webp(선물). 배경은 art/finale.webp
+(function () {
+  'use strict';
+  const K = window.__K, V = (document.currentScript.src.split('?')[1] || '');
+  const VOICE = '';                                   // 아빠 목소리 파일이 생기면 여기에 주소를 적음 (예: 'sounds/dad.mp3')
+  const box = document.createElement('div'), src = n => `art/${n}.webp?${V}`;
+  const face = d => ['a', 'o', 'm', 'z'].map(k => `<img class="f${k}" alt="" src="${src(d + '_' + k)}">`).join('');      // 아, 오, 다문 입, 감은 눈
+  box.id = 'letter';
+  box.innerHTML = `<canvas class="snow"></canvas>
+    <div class="cover"><div class="envelope"><small>영상편지가 왔어요</small><b>아빠의<br>크리스마스선물</b><button type="button" class="play" aria-label="영상편지 보기"><i></i></button><em>눌러서 보기</em></div></div>
+    <div class="film"><div class="words"><p></p><h2></h2></div>
+      <div class="dad"><div class="pose p1 on"><img class="arm" alt="" src="${src('dad1_arm')}"><img alt="" src="${src('dad1')}">${face('dad1')}</div><div class="pose p2"><img alt="" src="${src('dad2')}"></div><div class="pose p3"><img alt="" src="${src('dad3')}">${face('dad3')}</div></div>
+      <div class="rec"><i></i>REC <span>00:00</span></div><div class="frame"></div>
+      <button type="button" class="open">선물 열기 ▶</button></div>
+    <button type="button" id="letterSkip">건너뛰기</button>`;
+  document.body.appendChild(box);
+  const q = s => box.querySelector(s), T = [], later = (ms, f) => T.push(setTimeout(f, ms));
+  let live = true, started = 0, voice = null, notes = [];
+
+  // ---------- 눈 ----------
+  const cv = q('.snow'), g = cv.getContext('2d'), F = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.6, v: 0.03 + Math.random() * 0.05, a: Math.random() * 6 }));
+  let last = 0;
+  function snow(t) {
+    if (!live) return; requestAnimationFrame(snow);
+    const w = box.clientWidth, h = box.clientHeight, dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath();
+    for (const f of F) { f.y += f.v * dt * 1.6; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); } const x = (f.x + 0.012 * Math.sin(t / 900 + f.a)) * w, y = f.y * h; g.moveTo(x + f.r, y); g.arc(x, y, f.r, 0, 7); }
+    g.fill();
+    if (started) { const s = Math.floor((t - started) / 1000); q('.rec span').textContent = '00:' + String(Math.max(0, s) % 60).padStart(2, '0'); }
+  }
+  requestAnimationFrame(snow);
+
+  // ---------- 오르골 (징글벨, 오래된 노래라 누구나 쓸 수 있음) ----------
+  function music() {
+    const A = K.audioCtx(); if (!A || K.muted()) return;
+    const N = { C: 1046.5, D: 1174.66, E: 1318.51, F: 1396.91, G: 1567.98 }, B = 0.27;
+    const M = 'E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 E1 D1 D1 E1 D2 G2 E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4'.split(' ');
+    let t = A.currentTime + 0.25; const out = A.createGain(); out.gain.value = 0.16; out.connect(A.destination); notes.push(out);
+    for (const m of M) { const f = N[m[0]], d = parseFloat(m.slice(1)) * B; [[1, 1], [2, 0.35], [4.02, 0.12]].forEach(([k, v]) => { const o = A.createOscillator(), e = A.createGain(); o.type = 'sine'; o.frequency.value = f * k; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + 0.006); e.gain.exponentialRampToValueAtTime(0.001, t + 0.9 / k + 0.25); o.connect(e); e.connect(out); o.start(t); o.stop(t + 1.3); }); t += d; }
+  }
+  function hush() { const A = K.audioCtx(); notes.forEach(n => { try { n.gain.setTargetAtTime(0, A.currentTime, 0.15); setTimeout(() => n.disconnect(), 900); } catch (e) {} }); notes = []; if (voice) voice.pause(); }
+
+  // ---------- 편지 ----------
+  const mouth = k => { q('.dad').dataset.m = k || ''; };
+  // 한 글자씩 나오면서 그 글자의 모음에 맞춰 입을 움직임. 다 말하는 데 걸리는 시간을 돌려줌
+  function say(el, text, at, ms) {
+    el.textContent = ''; let t = at;
+    [...text].forEach(c => {
+      const u = c.charCodeAt(0) - 0xac00, han = u >= 0 && u < 11172, v = Math.floor(u / 28) % 21, end = u % 28;
+      later(t, () => { el.textContent += c; if (han) { mouth([8, 12, 13, 17, 18].includes(v) ? 'o' : v === 20 ? '' : 'a'); blip(v); } });
+      if (han) { later(t + ms * ([16, 17, 26].includes(end) ? 0.55 : 0.8), () => mouth('m')); t += ms; } else t += c === ' ' ? ms * 0.5 : ms;
+    });
+    later(t, () => mouth('')); return t;
+  }
+  // 글자마다 나는 작은 말소리 (진짜 목소리가 있으면 안 냄)
+  function blip(v) {
+    const A = K.audioCtx(); if (!A || K.muted() || voice) return;
+    const t = A.currentTime, o = A.createOscillator(), f = A.createBiquadFilter(), e = A.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(165 + (v % 5) * 14, t); o.frequency.linearRampToValueAtTime(150, t + 0.1);
+    f.type = 'lowpass'; f.frequency.value = 1100; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.16, t + 0.012); e.gain.exponentialRampToValueAtTime(0.001, t + 0.12); o.connect(f); f.connect(e); e.connect(A.destination); o.start(t); o.stop(t + 0.14);
+  }
+  const pose = n => box.querySelectorAll('.pose').forEach(p => p.classList.toggle('on', p.classList.contains('p' + n)));
+  function play() {
+    if (started) return; started = performance.now(); K.unlock(); box.classList.add('on');
+    if (VOICE && !K.muted()) { voice = new Audio(VOICE); voice.play().catch(() => {}); }
+    later(120, music);
+    for (let t = 700; t < 60000; t += 2300 + 900 * Math.random()) { later(t, () => q('.dad').classList.add('blink')); later(t + 130, () => q('.dad').classList.remove('blink')); }
+    const a = say(q('.words p'), '사랑하는 내 아들', 900, 200) + 450;
+    later(a, () => box.classList.add('merry'));
+    const b = say(q('.words h2'), '메리크리스마스~', a, 200);
+    later(b + 150, () => pose(2)); later(b + 2900, () => { pose(3); box.classList.add('ready'); });
+  }
+  function close() {
+    if (!live) return; live = false; K.unlock(); T.forEach(clearTimeout); hush(); box.classList.add('bye'); setTimeout(() => box.remove(), 450);
+  }
+  q('.cover').onclick = play;
+  q('.open').onclick = close;
+  q('#letterSkip').onclick = close;
+  K.letter = { play, close, get on() { return live; } };
+})();

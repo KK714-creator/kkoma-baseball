@@ -158,28 +158,51 @@
   }
 
   // ---------- 타격 ----------
+  // 공을 칠 수 없는 때에 몸으로 휘둘렀을 때: 스트라이크로 세지 않고 캐릭터만 휘두름 (가만히 서 있으면 안 알아챈 것처럼 보여서)
+  function airSwing(say) {
+    const G = K.G; let t0 = now(); if (S.batterPose === 'swing' && t0 - S.swingT0 < 700) return;
+    S.batterPose = 'swing'; S.swingT0 = t0 -= SKIP; K.later(90 - SKIP, K.swoosh); if (say) tell(say);
+    K.later(620, () => { if (S.batterPose === 'swing' && S.swingT0 === t0) S.batterPose = G.buntArmed ? 'bunt' : 'stance'; });
+  }
+  const SKIP = 60;       // 카메라가 알아챘을 때는 이미 휘두르는 중이라, 캐릭터는 준비 동작 60ms를 건너뛰고 바로 따라 휘두름
+  const EARLY = '조금 빨랐어요! 공을 끝까지 보고 휘둘러요', LATE = '조금 늦었어요! 조금만 더 빨리 휘둘러요';
+  let told = 0;
+  function tell(say) { const n = ++told; K.hint(say); setTimeout(() => { if (n === told && [EARLY, LATE].includes(document.getElementById('hint').textContent)) K.hint(''); }, 1500); }
+  // opt.cam = 카메라로 알아챈 휘두르기. weak = 뒤로 당기는 것일 수도 있음(공이 칠 자리에 있을 때만 침), ago = 그 움직임이 몇 ms 전이었는지
+  function camSwing(opt) {
+    const G = K.G, b = S.ball, real = !opt.weak && !opt.ago;
+    if (S.view !== 'bat' || G.phase === 'end' || (b && (b.mode !== 'pitch' || b.swung))) return false;
+    if (G.buntArmed && G.buntCam && real) { G.buntArmed = false; if (b && !b.done) b.bunt = false; K.hint(''); K.updateRunBtns(); }       // 손을 모으고 기다린 것을 번트로 잘못 알았을 때
+    if (G.buntArmed || (b && b.bunt)) return false;
+    if (!b) { if (!opt.weak) airSwing(); return false; }
+    const el = now() - (opt.ago || 0) - b.t0 - opt.lag, diff = el - (b.dur - 125 + SKIP), hit = !b.done && Math.abs(diff) < D().win * (G.charge ? 1.5 : 1);
+    if (hit && !opt.ago) return true;
+    if (!b.done && real && el >= b.dur * 0.35) { tell(diff < 0 ? EARLY : LATE); return true; }                   // 헛스윙
+    if (opt.weak && !b.done) return false;                                                                      // 뒤로 당기는 것 같으면 조금 더 지켜봄
+    airSwing(diff < 0 ? EARLY : LATE); return false;
+  }
   function onSwing(opt) {
     const G = K.G;
     const lag = (opt && opt.lag) || 0;   // TV·카메라 지연 보정 (동작 인식일 때)
-    if (!G || !G.top) return;
+    if (!G || !G.top || (opt && opt.cam && !camSwing(opt))) return;
     const b = S.ball;
     if (!b || b.mode !== 'pitch' || b.done || b.swung || b.bunt) return;
-    const el = now() - b.t0 - lag;
+    const el = now() - b.t0 - lag, skip = opt && opt.cam ? SKIP : 0;
     if (el < b.dur * 0.35) return;            // 너무 일찍 누르면 무시 (아이용)
     b.swung = true;
-    S.batterPose = 'swing'; S.swingT0 = now();
-    const ideal = b.dur - 125;
+    S.batterPose = 'swing'; S.swingT0 = now() - skip;
+    const ideal = b.dur - 125 + skip;
     const win = D().win * (G.charge ? 1.5 : 1);
     const diff = el - ideal;                   // 음수 = 빠름(당겨침)
     if (Math.abs(diff) < win) {
       const q = 1 - Math.abs(diff) / win;
       const spray = Math.max(-0.95, Math.min(0.95, diff / win * 0.7 + (Math.random() - 0.5) * 0.25));
       b.pending = true;
-      if (G.charge) { G.charge = false; G.chargeUsed = true; S.hotUntil = now() + 900; setTimeout(() => contactAt(b, { k: 'hit', t: 'hr', super: true }, spray * 0.6), 125); }
-      else setTimeout(() => contactAt(b, contact((0.38 + 0.42 * q) * D().hit, q, !b.inZone, skill()), spray), 125);
+      if (G.charge) { G.charge = false; G.chargeUsed = true; S.hotUntil = now() + 900; setTimeout(() => contactAt(b, { k: 'hit', t: 'hr', super: true }, spray * 0.6), 125 - skip); }
+      else setTimeout(() => contactAt(b, contact((0.38 + 0.42 * q) * D().hit, q, !b.inZone, skill()), spray), 125 - skip);
     } else {
       b.missSwing = true;
-      K.later(90, K.swoosh);
+      K.later(90 - skip, K.swoosh);
     }
   }
   function planAISwing(b) {
@@ -229,13 +252,13 @@
   }
 
   // ---------- 번트 ----------
-  function onBunt() {
+  function onBunt(cam) {
     const G = K.G;
     if (!G || !G.top || G.over) return;
     const b = S.ball;
     if (b && b.mode === 'pitch' && (b.done || b.swung)) return;
     if (G.phase === 'field' || G.phase === 'end') return;
-    G.buntArmed = !G.buntArmed;
+    G.buntArmed = !G.buntArmed; G.buntCam = cam === true;
     if (b && b.mode === 'pitch') b.bunt = G.buntArmed;
     S.batterPose = G.buntArmed ? 'bunt' : 'stance'; S.buntT0 = now();
     K.beep(G.buntArmed ? 740 : 440, 0.06, 'square', 0.07);

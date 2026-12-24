@@ -6,7 +6,7 @@
   const CTX = window.AudioContext || window.webkitAudioContext;
   let bin = null, q = [], cur = null, seq = 0, bed = null;
   const dec = {};
-  const got = fetch('sounds/voice.bin?v=1224x').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { bin = b; }).catch(() => {});
+  const got = fetch('sounds/voice.bin?v=1224y').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { bin = b; }).catch(() => {});
 
   const one = a => a[(Math.random() * a.length) | 0];
   const lastPick = {};
