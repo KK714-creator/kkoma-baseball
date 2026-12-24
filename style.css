@@ -133,7 +133,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;font-family:-a
 #buntBtn{right:calc(env(safe-area-inset-right) + clamp(150px,20vw,190px))}
 #stealBtn{right:calc(env(safe-area-inset-right) + clamp(250px,32vw,305px))}
 
-#fsBtn2{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 64px);width:48px;height:48px;font-size:22px;background:rgba(10,20,45,.8);border:2px solid rgba(255,255,255,.35);border-radius:12px;color:#fff;pointer-events:auto}
+#pauseBtn{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 64px);width:48px;height:48px;font-size:22px;background:rgba(10,20,45,.8);border:2px solid rgba(255,255,255,.35);border-radius:12px;color:#fff;pointer-events:auto}
 #pcard{right:calc(env(safe-area-inset-right) + 120px)}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 150px);transform:translateX(-50%);max-width:min(560px,90vw);background:rgba(10,20,45,.92);color:#fff;border:2px solid #ffd23f;border-radius:16px;padding:12px 18px;font-size:17px;font-weight:700;text-align:center;opacity:0;transition:.25s;z-index:60;pointer-events:none}
 #toast.on{opacity:1}
@@ -289,13 +289,13 @@ body.endView #cheerTV{top:calc(env(safe-area-inset-top) + 76px)}
 @media (max-height:560px) and (min-width:561px){#runs{top:150px}body.tvOn #runs{left:276px}}
 
 /* ---------- 받은 그림: 버튼 아이콘(art/icons), 표정(art/mood), 시작·결과 화면 ---------- */
-.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1225d) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
+.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1225e) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
 #swingBtn .ic,#throwBtn .ic{width:1.5em;height:1.5em;margin:-.1em 0 -.12em}
 .subBtn .ic{width:1.42em;height:1.42em;margin:-.12em 0 -.14em}
-#muteBtn .ic,#fsBtn2 .ic{width:34px;height:34px;margin:0;display:block}
-#muteBtn,#fsBtn2{display:grid;place-items:center;padding:0}
+#muteBtn .ic,#pauseBtn .ic{width:34px;height:34px;margin:0;display:block}
+#muteBtn,#pauseBtn{display:grid;place-items:center;padding:0}
 .setAudio .ic,.setOrd .ic{margin:0}
-#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1225d) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
+#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1225e) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes moodIn{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
 body.flat #start{background:linear-gradient(rgba(5,20,50,.02),rgba(5,20,50,.16) 45%,rgba(5,20,50,.34))}
 body.flat #result{background:none}
@@ -465,7 +465,7 @@ body.tvOn #game.introView #sideBtns{display:none}
 /* 아이패드, PC: 시작 버튼은 두 선수 사이로 모으고, 점수판과 이름표는 크게 */
 @media (min-width:700px) and (min-height:561px){
 #start .startRow{max-width:620px;gap:14px 12px}
-#sb,.card,#muteBtn,#fsBtn2{zoom:1.25}
+#sb,.card,#muteBtn,#pauseBtn{zoom:1.25}
 #cmt{top:calc(env(safe-area-inset-top) + 112px)}
 #camBox{bottom:calc(env(safe-area-inset-bottom) + 98px)}
 #pop.atBat{top:calc(env(safe-area-inset-top) + 172px);font-size:clamp(44px,6vw,84px)}
@@ -476,7 +476,7 @@ body.tvOn #game.introView #sideBtns{display:none}
 @media (min-width:700px) and (max-width:1100px) and (min-height:561px) and (orientation:landscape){#game.aimView #pop{left:26%;right:41%;font-size:46px}}
 @media (max-height:560px) and (min-width:561px){#pop.atBat{left:12%;top:128px;font-size:clamp(34px,6vw,46px)}}
 @media (min-width:700px) and (min-height:561px) and (orientation:portrait){#pop.atBat{font-size:clamp(56px,9vw,92px)}#game.aimView #pop{left:22%;right:0;bottom:27%;font-size:clamp(52px,8vw,84px)}}
-@media (min-width:1500px) and (min-height:800px){#sb,.card,#muteBtn,#fsBtn2{zoom:1.45}#cmt{top:calc(env(safe-area-inset-top) + 128px)}#camBox{bottom:calc(env(safe-area-inset-bottom) + 112px)}#pop.atBat{top:calc(env(safe-area-inset-top) + 194px)}#pop.hr{top:max(23%,calc(env(safe-area-inset-top) + 252px))}}
+@media (min-width:1500px) and (min-height:800px){#sb,.card,#muteBtn,#pauseBtn{zoom:1.45}#cmt{top:calc(env(safe-area-inset-top) + 128px)}#camBox{bottom:calc(env(safe-area-inset-bottom) + 112px)}#pop.atBat{top:calc(env(safe-area-inset-top) + 194px)}#pop.hr{top:max(23%,calc(env(safe-area-inset-top) + 252px))}}
 /* 휴대폰 세로 */
 @media (max-width:560px){
 .setHead{font-size:19px;gap:8px}.setHead .big{flex:none;white-space:nowrap}
@@ -497,7 +497,7 @@ body.tvOn #resTitle{font-size:36px}body.tvOn #resScore{font-size:25px}body.tvOn 
 @media (max-width:560px){#start .logo{font-size:min(36px,8.6vw)}}
 
 /* 아빠의 영상편지 (잠금 화면 #lock은 이보다 위) */
-#letter{position:fixed;inset:0;z-index:90;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(rgba(6,12,40,.35),rgba(6,12,40,.55)),url(art/finale.webp?v=1225d) center/cover #0a1433;transition:opacity .42s;-webkit-user-select:none;user-select:none;word-break:keep-all}
+#letter{position:fixed;inset:0;z-index:90;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(rgba(6,12,40,.35),rgba(6,12,40,.55)),url(art/finale.webp?v=1225e) center/cover #0a1433;transition:opacity .42s;-webkit-user-select:none;user-select:none;word-break:keep-all}
 #letter.bye{opacity:0;pointer-events:none}
 #letter .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 #letter .cover{position:absolute;inset:0;display:grid;place-items:center;cursor:pointer;z-index:5}
@@ -538,7 +538,7 @@ body.tvOn #resTitle{font-size:36px}body.tvOn #resScore{font-size:25px}body.tvOn 
 #letter .packBtn:focus-within{outline:3px solid #ffe08a;outline-offset:3px}
 #letter .pack p{margin:0;padding:3px 14px;border-radius:999px;background:rgba(6,12,40,.7);font-size:16px;font-weight:700}
 #letter .pack.done p{font-size:18px;padding:8px 18px;color:#ffe08a}
-.app #fsBtn,.app #fsBtn2{display:none}
+.app #fsBtn,.app #pzFull{display:none}
 @media (min-width:1500px) and (min-height:800px){#letter .pack{zoom:1.5}}
 /* 응원 영상 옆 빼기 단추: 유튜브 창을 가리지 않게 바깥에 둠 */
 #tvOff{position:absolute;top:0;right:-54px;width:46px;height:46px;border-radius:50%;border:2px solid #ffd23f;background:#0a1228;color:#fff;font-size:20px;font-weight:900;line-height:1;padding:0;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4)}
@@ -561,3 +561,23 @@ body.tvOn #resTitle{font-size:36px}body.tvOn #resScore{font-size:25px}body.tvOn 
 @media (max-height:560px){#tmg{left:52%;width:250px;bottom:calc(env(safe-area-inset-bottom) + 92px);padding:5px 12px 4px}#tmg b{font-size:18px}#tmg p{font-size:13px}#tmg .bar{height:10px;margin:5px 0 3px}#tmg .bar i{width:18px;height:18px;margin:-9px 0 0 -9px;border-width:3px}#game.fieldView #tmg{bottom:calc(env(safe-area-inset-bottom) + 6px)}}
 @media (min-width:1500px) and (min-height:800px){#tmg{zoom:1.5}}
 @media (prefers-reduced-motion:reduce){#tmg.on .bar i{animation:none}}
+/* ---- 일시정지 ---- */
+#pause{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,15,35,.72);z-index:75;overflow:auto;padding:10px;box-sizing:border-box}
+#pause.on{display:flex}
+.pzBox{width:min(430px,94vw);box-sizing:border-box;margin:auto;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:22px 24px 16px;border-radius:24px;background:#12224d;border:3px solid #ffd23f;color:#fff;text-align:center}
+.pzBox>b{font-size:30px;line-height:1.2}
+#pzInfo{font-size:19px;font-weight:800;color:#ffe08a}
+.pzBox p{margin:2px 0 0;font-size:16px;font-weight:700;word-break:keep-all;text-wrap:balance}
+.pzBox [hidden]{display:none}
+body.paused *{animation-play-state:paused!important}
+@media (max-height:560px){.pzBox{width:min(620px,94vw);display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:12px 18px}.pzBox>b,#pzInfo,.pzBox p,#pzGo{grid-column:1/-1}.pzBox>b{font-size:24px}.pzBox .big{min-height:48px;padding:6px 14px;font-size:18px}#pzGo{font-size:22px}.pzBox .big:last-of-type{grid-column:auto}}
+@media (min-width:1500px) and (min-height:800px){.pzBox{zoom:1.45}}
+/* ---- 이어서 하기, 공 자리 표시 ---- */
+#resumeBtn[hidden],.guideBtn[hidden]{display:none}
+.guideBtn{white-space:nowrap}
+/* 이어서 하기 줄이 더 생기면 간격을 줄여 한 화면에 */
+@media (max-height:780px) and (min-width:900px),(max-width:560px) and (min-height:701px){#start:has(#resumeBtn:not([hidden])){gap:6px}#start:has(#resumeBtn:not([hidden])) .vs{zoom:.78}#start:has(#resumeBtn:not([hidden])) .startRow{gap:8px 10px}}
+@media (max-width:560px){#start #resumeBtn{font-size:14px;padding:6px 14px;white-space:nowrap}}
+/* 눕힌 휴대폰: 아래 줄이 꽉 차서 이어서 하기는 왼쪽 위로, 공 자리 표시는 일시정지 창에서만 */
+@media (max-height:560px) and (min-width:561px){#start #resumeBtn{position:absolute;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 14px);padding:4px 16px;font-size:16px}#resumeBtn span,#start .guideBtn{display:none}}
+.lgLive{display:flex;align-items:center;justify-content:center;gap:6px 12px;flex-wrap:wrap;margin:0;font-weight:700}

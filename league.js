@@ -113,6 +113,9 @@
     return { opp: P.pair[0] || P.pair[1], title: STAGE[P.stage] + (NEED[P.stage] > 1 ? ` ${P.win[0] + P.win[1] + 1}차전` : ''), post: true };
   }
 
+  // 하던 경기를 저장할 때 붙이는 이름표: 시즌과 순서가 같을 때만 이어서 할 수 있게
+  const tag = () => { const n = next(); return n ? [L.season, L.seed, L.round, L.post ? L.post.stage + '-' + L.post.log.length : '', n.opp].join('|') : ''; };
+
   // ---------- 기록 순위 ----------
   const RANKS = [
     { k: 'avg', n: '타율', d: '안타를 친 비율이 높은 순서' }, { k: 'h', n: '안타', d: '안타를 많이 친 순서', u: '개' }, { k: 'hr', n: '홈런', d: '홈런을 많이 친 순서', u: '개' },
@@ -129,5 +132,5 @@
   }
   const cups = () => L ? L.hall.filter(h => h.champ === 0).length : 0;
 
-  window.LG = { load, save, start, table, rankOf, simGame, finish, next, leaders, cups, fmt, team, short, STAGE, NEED, RANKS, get L() { return L; }, set L(v) { L = v; } };
+  window.LG = { load, save, start, table, rankOf, simGame, finish, next, tag, leaders, cups, fmt, team, short, STAGE, NEED, RANKS, get L() { return L; }, set L(v) { L = v; } };
 })();

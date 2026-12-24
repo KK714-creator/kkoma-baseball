@@ -2,18 +2,24 @@
 (function () {
   'use strict';
   const K = window.__K, { $ } = K, box = $('lgBox');
-  let tab = 'next', rk = 'avg', sure = false, saved = true;
+  let tab = 'next', rk = 'avg', sure = false, saved = true, redo = false;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   const chip = (i, big) => { const t = LG.team(i); return `<i class="lgCap${big ? ' b' : ''}" style="background:${t.c1};border-color:${t.c2};color:${t.c1 === '#ffffff' ? '#123' : '#fff'}">${esc(t.logo)}</i>`; };
   const rec = t => `${t.w}승 ${t.l}패${t.d ? ` ${t.d}무` : ''}`;
   const kt = () => LG.table().find(t => t.i === 0);
   const diff = () => '<div class="diff" role="group" aria-label="난이도"><button data-d="easy">쉬움</button><button data-d="normal">보통</button><button data-d="hard">어려움</button></div>';
+  // 하던 경기가 있으면 '이어서 하기'를 먼저
+  const guide = '<button type="button" class="big ghost small guideBtn" data-guide hidden></button>';
+  function play() {
+    const d = K.saved('lg', LG.tag());
+    return `<div class="lgGo">${diff()}${guide}<button class="big" id="${d ? 'lgOn' : 'lgPlay'}">${d ? '▶ 이어서 하기' : '경기 시작!'}</button></div>${d ? `<p class="lgLive">하던 경기 <b>${K.where(d)}</b><button class="lgLink" id="lgRedo">${redo ? '한 번 더 누르면 처음부터 해요' : '처음부터 다시'}</button></p>` : ''}`;
+  }
   const versus = o => `<div class="lgVs"><div>${chip(0, 1)}<b>KT 위즈</b></div><em>VS</em><div>${chip(o, 1)}<b>${esc(LG.team(o).name)}</b></div></div>`;
   const score = g => `<li class="${g.includes(0) && (g[0] === 0 || g[1] === 0) ? 'me' : ''}"><span class="${g[2] > g[3] ? 'w' : ''}">${LG.short(g[0])}</span><b>${g[2]} : ${g[3]}</b><span class="${g[3] > g[2] ? 'w' : ''}">${LG.short(g[1])}</span></li>`;
 
   // ---------- 처음 ----------
   function first() {
-    return `<div class="lgIntro"><img src="art/cup.webp?v=1225d" alt=""><div><b>KT 위즈를 우승시켜 주세요!</b>
+    return `<div class="lgIntro"><img src="art/cup.webp?v=1225e" alt=""><div><b>KT 위즈를 우승시켜 주세요!</b>
       <p>KT 경기만 직접 해요. 다른 팀 경기는 자동으로 끝나요.</p><p>10팀 중에 <b>4등 안</b>에 들면 가을 야구! 끝까지 이기면 우승 트로피!</p></div></div>
       <div class="lgPick"><button class="big small" data-new="9">9경기 시즌<small>모든 팀과 한 번씩</small></button><button class="big ghost small" data-new="18">18경기 시즌<small>모든 팀과 두 번씩</small></button></div>`;
   }
@@ -23,7 +29,7 @@
     if (L.post) return post(n, me);
     return `<b class="lgTitle">${n.title}<small> / 모두 ${L.size}경기</small></b>${versus(n.opp)}
       <p class="lgNow">KT <b>${rec(me)}</b>${me.g ? ` · 지금 <b>${me.rank}등</b>` : ''}${me.g ? `<span> · ${LG.short(n.opp)} ${LG.rankOf(n.opp)}등</span>` : ""}</p>
-      <div class="lgGo">${diff()}<button class="big" id="lgPlay">경기 시작!</button></div>
+      ${play()}
       ${L.last ? `<h4>지난 경기 결과</h4><ul class="lgScores">${L.last.map(score).join('')}</ul>` : ''}${again()}`;
   }
   const again = () => `<div class="lgFoot">${sure ? `<p>지금 시즌을 그만두고 새로 시작할까요? <small>(지금까지의 기록은 따로 보관돼요)</small></p><button class="big small" data-new="9">9경기로 새로</button><button class="big small" data-new="18">18경기로 새로</button><button class="big ghost small" id="lgNo">아니요</button>` : '<button class="lgLink" id="lgAsk">새 시즌 시작</button>'}</div>`;
@@ -37,8 +43,8 @@
       return `<li class="${on ? 'on' : ''}"><b>${LG.STAGE[s]}<small>${s === 2 ? '먼저 2번 이기면 우승' : '한 번 이기면 올라가요'}</small></b><div>${cell(hi[0], rk4(hi[0]))}<em>${log.length ? log.map(g => g.a === hi[0] ? `${g.x}:${g.y}` : `${g.y}:${g.x}`).join('<br>') : 'vs'}</em>${cell(hi[1], rk4(hi[1]))}</div></li>`;
     }).join('');
     let top;
-    if (n) top = `<b class="lgTitle">🏆 가을 야구 <small>${n.title}</small></b>${versus(n.opp)}<div class="lgGo">${diff()}<button class="big" id="lgPlay">경기 시작!</button></div>`;
-    else if (P.champ === 0) top = `<div class="lgWin"><img src="art/cup.webp?v=1225d" alt=""><div><b>KT 위즈 우승!</b><p>${LG.L.season}번째 시즌 챔피언이 됐어요!</p><button class="big small" id="lgFilm">우승 장면 다시 보기</button></div></div>`;
+    if (n) top = `<b class="lgTitle">🏆 가을 야구 <small>${n.title}</small></b>${versus(n.opp)}${play()}`;
+    else if (P.champ === 0) top = `<div class="lgWin"><img src="art/cup.webp?v=1225e" alt=""><div><b>KT 위즈 우승!</b><p>${LG.L.season}번째 시즌 챔피언이 됐어요!</p><button class="big small" id="lgFilm">우승 장면 다시 보기</button></div></div>`;
     else top = `<div class="lgWin"><div><b>${esc(LG.team(P.champ).name)} 우승</b><p>KT는 정규 시즌 ${me.rank}등이었어요. 다음 시즌에 또 도전해요!</p></div></div>`;
     return `${top}<ol class="lgLadder">${rows}</ol>${P.champ >= 0 ? `<div class="lgPick"><button class="big small" data-new="9">다음 시즌 (9경기)</button><button class="big ghost small" data-new="18">다음 시즌 (18경기)</button></div>` : again()}`;
   }
@@ -72,9 +78,11 @@
     if (b.id === 'lgNo') return go(() => { sure = false; });
     if (b.id === 'lgHome') { K.show('start'); return; }
     if (b.id === 'lgFilm') return K.ending();
-    if (b.id === 'lgPlay') { const n = LG.next(); if (!n) return; K.goFull(); K.selTeam = TEAMS[n.opp - 1]; K.begin(K.selTeam, { title: n.title, noTie: n.post }); }
+    if (b.id === 'lgOn') { const d = K.saved('lg', LG.tag()); if (!d) return draw(); K.goFull(); return K.resume(d); }
+    if (b.id === 'lgRedo' && !redo) { redo = true; return draw(); }
+    if (b.id === 'lgPlay' || b.id === 'lgRedo') { const n = LG.next(); if (!n) return; K.goFull(); K.selTeam = TEAMS[n.opp - 1]; K.begin(K.selTeam, { title: n.title, noTie: n.post, tag: LG.tag() }); }
   });
-  K.openLeague = () => { K.unlock(); LG.load(); sure = false; tab = 'next'; draw(); K.show('league'); };
+  K.openLeague = () => { K.unlock(); LG.load(); sure = redo = false; tab = 'next'; draw(); K.show('league'); };
   $('leagueBtn').onclick = K.openLeague;
 
   // ---------- 경기가 끝나면 바로 저장하고, 결과 화면의 글과 버튼을 바꿈 ----------

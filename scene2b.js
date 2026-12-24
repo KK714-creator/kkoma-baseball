@@ -97,15 +97,44 @@
   }
 
   // ---------- 포수와 심판 ----------
-  const cat = { x: 0, y: 0, k: 'mitt', f: false, t: 0 };
+  // 글러브를 뻗은 그림을 몸, 팔, 글러브로 나눠 두고, 어깨에서 공이 오는 자리까지 팔을 이어서 정확히 그 자리에서 잡게 함
+  const ARM = [163, 224], WRIST = [196, 220], PALM = [221, 190];       // 그림(side) 속 어깨, 손목, 글러브 가운데
+  let cut = null;
+  function pieces(im) {
+    if (cut && cut.of === im) return cut;
+    const [x0, w, h] = KP.side, part = (pts, op) => { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = w; c.height = h; const p = () => { q.beginPath(); pts.forEach((v, i) => i ? q.lineTo(...v) : q.moveTo(...v)); q.closePath(); };
+      if (op) { q.drawImage(im, x0, 0, w, h, 0, 0, w, h); q.globalCompositeOperation = 'destination-out'; p(); q.fill(); } else { p(); q.clip(); q.drawImage(im, x0, 0, w, h, 0, 0, w, h); } return c; };
+    return cut = { of: im, body: part([[162, 198], [175, 200], [175, 140], [268, 140], [268, 254], [162, 254]], true), arm: part([[160, 194], [176, 202], [186, 206], [194, 214], [206, 227], [198, 238], [180, 254], [158, 254]]),
+      hand: part([[186, 150], [200, 144], [226, 144], [262, 170], [268, 183], [264, 206], [246, 224], [224, 231], [206, 227], [195, 214], [184, 208], [177, 196], [174, 175]]) };
+  }
+  // 어깨에서 (tx, ty)까지 팔을 뻗음. m = 오른쪽으로 뻗으면 1, 왼쪽이면 -1, k = 0(가슴 앞) → 1(공 자리)
+  function reach(im, tx, ty, m, k, t) {
+    const C = pieces(im), s = CAT[2], [, , h, mid] = KP.side, low = cl((ty - 392) / 40, 0, 1) * k, bx = CAT[0] + cl(tx - CAT[0] - m * 35, -14, 14) * k, sy = 1 - 0.08 * low + 0.012 * Math.sin(t / 300), up = -6 * low, rot = m * 0.1 * low;
+    dark(bx, CAT[1] - 1, 56, 0.32);
+    g.save(); g.translate(bx, CAT[1] - up); g.rotate(rot); g.scale(s * m, s * sy); g.drawImage(C.body, -mid, -h); g.restore();
+    const ax = (ARM[0] - mid) * s * m, ay = (ARM[1] - h) * s * sy, px = bx + ax * Math.cos(rot) - ay * Math.sin(rot), py = CAT[1] - up + ax * Math.sin(rot) + ay * Math.cos(rot);
+    const gx = lp(px - m * 24, tx, k), gy = lp(py + 12, ty, k), a = Math.atan2(gy - py, (gx - px) * m), v = Math.atan2(PALM[1] - WRIST[1], PALM[0] - WRIST[0]);       // 오른쪽으로 뻗은 것으로 놓고 재고, 왼쪽이면 뒤집음
+    g.save(); g.translate(px, py); g.scale(m, 1);
+    const ga = lp(a, a * 0.75 - 0.35, 0.5), hx = (gx - px) * m, hy = gy - py, wx = hx - Math.cos(ga) * 18, wy = hy - Math.sin(ga) * 18, L = Math.hypot(wx, wy), wa = Math.atan2(wy, wx), n = Math.hypot(WRIST[0] - ARM[0], WRIST[1] - ARM[1]);
+    g.fillStyle = '#25262b'; g.strokeStyle = '#0c0c10'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, 9.4, 0, 7); g.fill(); g.stroke();       // 소매가 꺾이는 곳
+    g.save(); g.rotate(wa); g.scale(Math.max(0.6, L / n), s * 0.94); g.rotate(-Math.atan2(WRIST[1] - ARM[1], WRIST[0] - ARM[0])); g.drawImage(C.arm, -ARM[0], -ARM[1]); g.restore();
+    g.translate(hx, hy); g.rotate(ga - v); g.scale(s, s); g.drawImage(C.hand, -PALM[0], -PALM[1]); g.restore();
+    mitt.x = gx; mitt.y = gy;
+  }
   function catcher(im, b, t) {
     let tx = ZN.x + 5, ty = ZN.y - 6, go = 0;
     if (b && b.mode === 'pitch') { const c = target(b.to); go = ease(cl(((t - b.t0) / b.dur - 0.4) / 0.35, 0, 1)); if (t - b.t0 > b.dur + 900) go = 0; tx = lp(tx, c[0], go); ty = lp(ty, c[1], go); }
     else if (S.aim && K.G.phase === 'aim') { tx += cl(S.aim.x, -1.4, 1.4) * 12; ty += S.aim.y * 8; }       // 고른 곳 쪽으로 미트를 살짝 대 줌
-    const d = tx - ZN.x, k = go > 0.35 && Math.abs(d) > 17 ? 'side' : 'mitt', flip = k === 'side' && d < 0, s = CAT[2];
-    const mx = k === 'side' ? 55 * (flip ? -1 : 1) : 6, my = k === 'side' ? 106 : 72, bx = cl(CAT[0] + d - mx, CAT[0] - 24, CAT[0] + 24), need = CAT[1] - my - ty, sy = 1 + cl(need / 200, -0.1, 0.07) + 0.012 * Math.sin(t / 300), up = cl(need - my * (sy - 1), -8, 14);
-    dark(bx, CAT[1] - 1, 56, 0.32); pose(im, KP[k], bx, CAT[1] - up, s, { flip, sy });
-    mitt.x = bx + mx; mitt.y = CAT[1] - up - my * sy;
+    // 가슴 앞으로 오는 공은 몸을 옮겨 두 손으로, 낮거나 멀리 오는 공은 팔을 뻗어서. 어느 쪽이든 글러브는 공이 온 바로 그 자리
+    const c = b && b.mode === 'pitch' && go > 0 ? target(b.to) : null;
+    if (c && (c[1] > 402 || Math.abs(c[0] - ZN.x) > 40)) return reach(im, c[0], c[1], c[0] < ZN.x - 5 ? -1 : 1, go, t);
+    const s = CAT[2], mx = 6, my = 72, bx = tx - mx, need = CAT[1] - my - ty, sy = 1 + cl(need / 150, -0.1, 0.16) + 0.012 * Math.sin(t / 300), up = need - my * (sy - 1);
+    dark(bx, CAT[1] - 1, 56, 0.32);
+    if (up > 0.5) {                                     // 높은 공: 발은 땅에 둔 채 다리를 펴며 일어남 (그림을 무릎 아래에서 나눠 다리만 늘임)
+      const [x0, w, h, mid] = KP.mitt, L = 112, r = 1 + up / (L * s * sy);
+      g.save(); g.translate(bx, CAT[1]); g.scale(s, s * sy); g.save(); g.scale(1, r); g.drawImage(im, x0, h - L - 1, w, L + 1, -mid, -L - 1, w, L + 1); g.restore(); g.drawImage(im, x0, 0, w, h - L, -mid, -h - up / (s * sy), w, h - L); g.restore();
+    } else pose(im, KP.mitt, bx, CAT[1] - up, s, { sy });
+    mitt.x = tx; mitt.y = ty;
   }
   function umpire(im, b, t) {
     const d = b && b.mode === 'pitch' && b.done && (b.missSwing || b.inZone) ? t - b.t0 - b.dur - 130 : -1, on = d > 0 && d < 950, u = on ? back(cl(d / 160, 0, 1)) : 0;
@@ -128,11 +157,10 @@
   }
   function batter3(b, t) {
     const o = { face: faceOf(K.curBat()), lift: 0 }, out = b && (b.mode === 'launch' || b.mode === 'foulpop');
-    if (b && b.mode === 'pitch') { o.to = target(b.to); o.lift = cl((t - b.t0 - b.dur * 0.42) / 260, 0, 1); if (b.done) o.lift = Math.min(o.lift, cl(1 - (t - b.t0 - b.dur - 300) / 320, 0, 1)); }
+    if (b && b.mode === 'pitch') { o.to = target(b.to); }       // 상대 타자도 치기 전에는 가만히
     if (S.batterPose === 'swing') {
       o.s = t - S.swingT0; if (out) { const d = Math.max(0, t - b.t0); o.s = CONTACT + (d < 60 ? d * 0.12 : d - 53); } else if (b && b.pending) o.s = Math.min(o.s, CONTACT);
       if (b && (out || b.mode === 'pitch')) { const c = target(out ? b.from : b.to); o.aim = [c[0], c[1] + (!out && b.missSwing ? (c[1] > ZN.y ? -28 : 28) : 0)]; }
-      o.lift = o.lift || 0.8;
     }
     K.kid.batter(b, t, o, 'obat');
   }
@@ -147,11 +175,7 @@
     dark(BAT[0] + 2, BAT[1] - 2, 62, 0.32);
     const sway = 0.012 * Math.sin(t / 380) + 0.006 * Math.sin(t / 167), sy = 1 + 0.008 * Math.sin(t / 330);
     if (S.batterPose !== 'swing') {
-      let k = 0;                                        // 공이 오면 발을 내딛고, 안 치면 다시 섬
-      if (b && b.mode === 'pitch') { k = cl((t - b.t0 - b.dur * 0.42) / 200, 0, 1); if (b.done) k = Math.min(k, cl(1 - (t - b.t0 - b.dur - 300) / 260, 0, 1)); }
-      if (k <= 0) return one('stand', 1, 0, 0, sway, sy);
-      if (k >= 1) return one('stride', 1, 0, 0, 0.01);
-      one('stand', Math.min(1, 2 - 2 * k), 0, 0, sway * (1 - k), sy); return one('stride', Math.min(1, 2 * k), 0, 0, 0.01);
+      return one('stand', 1, 0, 0, sway, sy);           // 치기 전에는 가만히 서 있음
     }
     const s = t - S.swingT0;
     if (b && b.mode === 'pitch') aimAt(b.to, b.missSwing); else if (b && (b.mode === 'launch' || b.mode === 'foulpop')) aimAt(b.from, false);

@@ -12,13 +12,21 @@
 <link rel="icon" type="image/png" href="icon192.png">
 <title>아빠의 크리스마스선물</title>
 <meta name="claude:search" content="아이와 함께하는 3D 모바일 야구 게임 스타일의 KT 위즈 응원 게임. 타자 뒤에서 보는 3D 시점으로 치고, 투수 뒤 시점으로 코스를 골라 던지며 수비와 주루는 자동입니다. 귀여운 치비 캐릭터, 경기장 관중과 전광판, 등장곡과 자동 해설, 실감 나는 타격음이 있습니다. 꼬마 야구, 어린이 야구 게임.">
-<link rel="stylesheet" href="style.css?v=1225d">
+<link rel="stylesheet" href="style.css?v=1225e">
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="cv"></canvas>
 <div id="toast"></div>
 <div id="picker"><div class="pickBox"><div class="pickHead"><b id="pickTitle"></b><button id="pickClose" class="big ghost small">닫기</button></div><div id="pickList"></div></div></div>
+<div id="pause" role="dialog" aria-label="일시정지"><div class="pzBox">
+  <b>잠깐 멈췄어요</b><span id="pzInfo"></span>
+  <button id="pzGo" class="big">▶ 계속하기</button>
+  <button type="button" class="big ghost small guideBtn" data-guide hidden></button>
+  <button id="pzFull" class="big ghost small">⛶ 전체화면</button>
+  <button id="pzOut" class="big ghost small">나가기</button>
+  <p>나가도 이 경기는 저장돼요. 나중에 이어서 할 수 있어요.</p>
+</div></div>
 <div id="noGL" hidden>3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</div>
 
 <!-- 시작 화면 -->
@@ -43,7 +51,9 @@
     <div class="diff" id="diffSel" role="group" aria-label="난이도">
       <button data-d="easy">쉬움</button><button data-d="normal">보통</button><button data-d="hard">어려움</button>
     </div>
+    <button type="button" class="big ghost small guideBtn" data-guide hidden></button>
     <button id="startBtn" class="big" disabled>팀을 골라요!</button>
+    <button id="resumeBtn" class="big small" hidden></button>
     <button id="leagueBtn" class="big small gold">🏆 리그</button>
     <button id="cheerBtn" class="big ghost small">📣 영상</button>
     <button id="setBtn" class="big ghost small">⚙️ 선수·음악</button>
@@ -67,7 +77,7 @@
   <div id="pcard" class="card"><span class="pos">P</span><b id="pName"></b><small id="pInfo"></small></div>
   <div id="bcard" class="card"><span class="pos" id="bNo">1</span><b id="bName"></b><small id="bInfo"></small><div id="song"></div></div>
   <button id="muteBtn" aria-label="소리">🔊</button>
-  <button id="fsBtn2" aria-label="전체화면">⛶</button>
+  <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5.5 4h4.5v16H5.5zM14 4h4.5v16H14z" fill="#fff"/></svg></button>
 
   <div id="banner"><div id="banTop"></div><div id="banMain"></div><div id="banSub"></div></div>
   <div id="intro"><i id="inNo"></i><div><small id="inTop"></small><b id="inName"></b><span id="inSub"></span></div></div>
@@ -117,34 +127,36 @@
   <div class="row" id="endRow"><button id="endNext" class="big">리그로 ▶</button><button id="endHome" class="big ghost">처음으로</button></div>
 </div>
 
-<script src="lock.js?v=1225d"></script>
-<script src="data.js?v=1225d"></script>
-<script src="icons.js?v=1225d"></script>
+<script src="clock.js?v=1225e"></script>
+<script src="lock.js?v=1225e"></script>
+<script src="data.js?v=1225e"></script>
+<script src="icons.js?v=1225e"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="stadium3d.js?v=1225d"></script>
-<script src="chars3d.js?v=1225d"></script>
-<script src="kchars.js?v=1225d"></script>
-<script src="settings.js?v=1225d"></script>
-<script src="game.js?v=1225d"></script>
-<script src="voicedata.js?v=1225d"></script>
-<script src="voice.js?v=1225d"></script>
-<script src="cheer.js?v=1225d"></script>
-<script src="flow.js?v=1225d"></script>
-<script src="player3d.js?v=1225d"></script>
-<script src="scene2d.js?v=1225d"></script>
-<script src="scene2b.js?v=1225d"></script>
-<script src="scene3d.js?v=1225d"></script>
-<script src="kid3d.js?v=1225d"></script>
-<script src="league.js?v=1225d"></script>
-<script src="leagueui.js?v=1225d"></script>
-<script src="ending.js?v=1225d"></script>
-<script src="main.js?v=1225d"></script>
-<script src="app.js?v=1225d"></script>
-<script src="letter.js?v=1225d"></script>
-<script src="extras.js?v=1225d"></script>
-<script src="motiondet.js?v=1225d"></script>
-<script type="module" src="motion.js?v=1225d"></script>
+<script src="stadium3d.js?v=1225e"></script>
+<script src="chars3d.js?v=1225e"></script>
+<script src="kchars.js?v=1225e"></script>
+<script src="settings.js?v=1225e"></script>
+<script src="game.js?v=1225e"></script>
+<script src="voicedata.js?v=1225e"></script>
+<script src="voice.js?v=1225e"></script>
+<script src="cheer.js?v=1225e"></script>
+<script src="flow.js?v=1225e"></script>
+<script src="player3d.js?v=1225e"></script>
+<script src="scene2d.js?v=1225e"></script>
+<script src="scene2b.js?v=1225e"></script>
+<script src="scene3d.js?v=1225e"></script>
+<script src="kid3d.js?v=1225e"></script>
+<script src="league.js?v=1225e"></script>
+<script src="leagueui.js?v=1225e"></script>
+<script src="ending.js?v=1225e"></script>
+<script src="main.js?v=1225e"></script>
+<script src="app.js?v=1225e"></script>
+<script src="letter.js?v=1225e"></script>
+<script src="extras.js?v=1225e"></script>
+<script src="pause.js?v=1225e"></script>
+<script src="motiondet.js?v=1225e"></script>
+<script type="module" src="motion.js?v=1225e"></script>
 </body>
 </html>

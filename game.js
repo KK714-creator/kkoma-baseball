@@ -18,7 +18,8 @@
   // ================= 소리 =================
   let MUTE = false, AC = null, noiseBuf = null;
   const bgm = new Audio(); bgm.preload = 'auto'; bgm.setAttribute('playsinline', '');
-  function wake() { if (AC && AC.state !== 'running') try { const p = AC.resume(); if (p) p.catch(() => {}); } catch (e) {} }
+  let held = null;                                       // 일시정지 중이면 { 멈춰 둔 재생기들 }
+  function wake() { if (held) return; if (AC && AC.state !== 'running') try { const p = AC.resume(); if (p) p.catch(() => {}); } catch (e) {} }
   function unlock() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}      // 아이폰·아이패드가 무음 모드여도 소리가 나게
     try {
@@ -65,7 +66,7 @@
   function loadSounds() {
     if (!AC || loadSounds.done) return; loadSounds.done = true;
     ['hit', 'hit2', 'hit3', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small', 'fly_foul', 'fly_hit', 'fly_hr'].forEach(n => {
-      fetch('sounds/' + n + '.mp3?v=1225d').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
+      fetch('sounds/' + n + '.mp3?v=1225e').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
         try { const pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); }
       })).then(b => { BUF[n] = b; }).catch(() => {});
     });
@@ -215,22 +216,24 @@
     const d = window.__K && window.__K.talking && window.__K.talking() ? 0.35 : 1;
     if (d !== talkDuck) { talkDuck = d; if (musicOn()) setMusicVol(musicVol); }
   }, 150);
-  function playMusic(url, vol) {
+  // loop = 끝나면 처음부터 다시. 한 번만 나오는 곡이 끝나면 K.musicEnd를 부름
+  const ended = me => { if (cur !== me) return; cur = null; const K = window.__K; if (K.musicEnd) K.musicEnd(); };
+  function playMusic(url, vol, loop) {
     stopMusic();
     if (!url || MUTE) return;
-    musicVol = vol == null ? 0.8 : vol; const me = cur = { url };
+    musicVol = vol == null ? 0.8 : vol; const me = cur = { url, loop: !!loop };
     if (!AC) return playTag(me);
     wake();
     decode(url).then(buf => {
       if (cur !== me) return;
-      const s = me.src = AC.createBufferSource(), g = me.gain = AC.createGain(); s.buffer = buf; g.gain.value = musicVol * talkDuck; s.connect(g); g.connect(AC.destination);
-      s.onended = () => { if (cur === me) cur = null; }; s.start();
+      const s = me.src = AC.createBufferSource(), g = me.gain = AC.createGain(); s.buffer = buf; s.loop = me.loop; g.gain.value = musicVol * talkDuck; s.connect(g); g.connect(AC.destination);
+      s.onended = () => ended(me); s.start();
     }).catch(() => { if (cur === me) playTag(me); });
   }
   function playTag(me) {
     try {
       if (AC && !bgmGain) { try { const s = AC.createMediaElementSource(bgm); bgmGain = AC.createGain(); s.connect(bgmGain); bgmGain.connect(AC.destination); } catch (e) { bgmGain = null; } }
-      bgm.onended = () => { if (cur === me) cur = null; }; bgm.src = me.url; setMusicVol(musicVol);
+      bgm.onended = () => ended(me); bgm.src = me.url; bgm.loop = me.loop; me.tag = true; setMusicVol(musicVol);
       const p = bgm.play(); if (p) p.catch(() => { if (cur === me) cur = null; });
     } catch (e) { if (cur === me) cur = null; }
   }
@@ -240,8 +243,19 @@
     try { if (c && c.src) { c.src.onended = null; c.src.stop(); c.gain.disconnect(); } } catch (e) {}
     try { bgm.pause(); } catch (e) {}
   }
+  // 일시정지: 나오던 소리를 그 자리에서 멈췄다가 이어서 냄
+  function hold(on) {
+    if (on === !!held) return;
+    if (on) {
+      held = [bgm, voiceEl].filter(a => !a.paused && !a.ended); held.forEach(a => a.pause());
+      try { if (AC) AC.suspend(); } catch (e) {} try { speechSynthesis.pause(); } catch (e) {}
+    } else {
+      const a = held; held = null; a.forEach(x => { try { const p = x.play(); if (p) p.catch(() => {}); } catch (e) {} });
+      wake(); try { speechSynthesis.resume(); } catch (e) {}
+    }
+  }
   function fadeMusic(ms) {
-    clearInterval(fadeT);
+    clearInterval(fadeT); if (!cur) return;
     const step = 50, dv = musicVol / (ms / step);
     fadeT = setInterval(() => {
       try { setMusicVol(Math.max(0, musicVol - dv)); if (musicVol <= 0.01) stopMusic(); } catch (e) { stopMusic(); }
@@ -291,6 +305,12 @@
   const ktBats = () => G.top;
   const batSide = () => (G.top ? 'kt' : 'opp');
   // 투수 교체 / 대타
+  // 하던 경기를 저장해 둔 것(d)에서 다시 차려 놓음
+  function loadGame(t, d) {
+    newGame(t);
+    KT_LINE = d.line; if (d.pit) KT_P = d.pit;
+    Object.assign(G, d.g); if (d.bench) G.usedBench = new Set(d.bench);
+  }
   function setKTPitcher(p) { KT_P = { ...KT_T, ...p, key: 'ktp' + p.no + p.name }; }
   function setLineup(i, p) { KT_LINE[i] = { ...KT_T, ...p, order: i + 1, key: 'bn' + p.no + p.name }; }
   const isSuper = b => !!b && b.c2 === KT_T.c2 && SUPER_HITTERS.some(n => String(b.name).includes(n));
@@ -344,6 +364,10 @@
   let DIFF = 'normal';
   try { DIFF = localStorage.getItem('kidball.diff') || 'normal'; } catch (e) {}
   function diff() { return DIFF; }
+  // 공 자리 표시(스트라이크 존과 공이 오는 자리)는 어려움에서만 끌 수 있음
+  let GUIDE = true; try { GUIDE = localStorage.getItem('kidball.guide') !== 'off'; } catch (e) {}
+  const guide = () => GUIDE || diff() !== 'hard';
+  function setGuide(v) { GUIDE = v; try { localStorage.setItem('kidball.guide', v ? 'on' : 'off'); } catch (e) {} }
   function setDiff(d) { DIFF = d; try { localStorage.setItem('kidball.diff', d); } catch (e) {} }
   function pop(text, cls) {
     const el = $('pop'), f = window.__mood && window.__mood(text, cls, G && G.top); if (f && /홈런/.test(text)) text = text.replace(/^⚡ /, '');
@@ -362,7 +386,7 @@
     $('rOppT').textContent = OPP.short; $('rOppT').style.background = OPP.c1; $('rPlus').textContent = `+${now - was}점!`;
     el.className = kt ? 'on' : 'on opp'; cell.classList.remove('flip');
     clearTimeout(scoreUp.a); clearTimeout(scoreUp.b);
-    scoreUp.a = setTimeout(() => { void cell.offsetWidth; cell.classList.add('flip'); cell.textContent = now; hud(); beep(kt ? 1046 : 392, 0.12, 'triangle', 0.2); }, 600);
+    scoreUp.a = setTimeout(() => { if (!G || G.over) return; void cell.offsetWidth; cell.classList.add('flip'); cell.textContent = now; hud(); beep(kt ? 1046 : 392, 0.12, 'triangle', 0.2); }, 600);
     scoreUp.b = setTimeout(() => { el.className = ''; }, 2100);
   }
   function banner(top, main, sub, ms) {
@@ -377,8 +401,8 @@
   window.__K = { $, cv, ctx, S, POS, now, get G() { return G; }, get W() { return W; }, get H() { return H; },
     caption, speak, audioCtx: () => AC, muted: () => MUTE, voiceBusy: () => !voiceEl.paused && !voiceEl.ended, stopVoiceEl: () => { try { voiceEl.pause(); } catch (e) {} },
     beep, fanfare, batCrack, flySound, mitt, swoosh, crowd, say, pickOne, playMusic, musicOn, preMusic, duckMusic, stopMusic, fadeMusic, unlock,
-    hud, pop, scoreUp, banner, updateRunBtns, updateSideBtns, diff, setDiff, setKTPitcher, setLineup, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
-    get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, get OPP_LINE() { return OPP_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
+    hud, pop, scoreUp, banner, updateRunBtns, updateSideBtns, diff, setDiff, guide, setGuide, setKTPitcher, setLineup, loadGame, hold, isSuper, playVoice, sayOr, hint, show, later, clearTimers, newGame, resize, curBat, curPit, defTeam, batSide, ktBats,
+    get OPP() { return OPP; }, KT_T, get KT_LINE() { return KT_LINE; }, get KT_P() { return KT_P; }, get OPP_LINE() { return OPP_LINE; }, set selTeam(v) { selTeam = v; }, get selTeam() { return selTeam; } };
 
   function buildPad() {
     const pad = $('pad'); pad.innerHTML = '';

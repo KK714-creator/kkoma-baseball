@@ -16,9 +16,31 @@
   const ballDur = () => D().dur;
 
   // ---------- 이닝 / 타석 ----------
+  // ---------- 하던 경기 저장 (이 기기에만). 공 하나, 타자 한 명이 끝날 때마다 저장해서 언제 나가도 이어서 할 수 있음 ----------
+  // next = 이 타석의 결과까지 다 넣은 상태라, 이어서 할 때는 다음 타자(또는 공수 교대)부터
+  const PLAY = 'kidball.play.', kind = G => G.league ? 'lg' : 'one';
+  function keep(next) {
+    const G = K.G; if (!G || G.over) return;
+    const g = {}; ['inning', 'top', 'outs', 'balls', 'strikes', 'bases', 'score', 'bat', 'stats', 'ks', 'pc', 'superUsed', 'chargeUsed', 'fullSung', 'league', 'title', 'noTie', 'tag'].forEach(k => { g[k] = G[k]; });
+    try { localStorage.setItem(PLAY + kind(G), JSON.stringify({ v: 1, opp: oppNo(), next: !!next, line: K.KT_LINE, pit: K.KT_P, bench: G.usedBench ? [...G.usedBench] : null, g })); } catch (e) {}
+  }
+  // 저장해 둔 경기. 리그는 지금 할 차례인 바로 그 경기(tag)일 때만
+  function saved(k, tag) {
+    try { const d = JSON.parse(localStorage.getItem(PLAY + k) || 'null'); return d && d.v === 1 && TEAMS[d.opp] && Array.isArray(d.line) && d.line.length === 9 && d.g && d.g.score && (k === 'one' || d.g.tag === tag) ? d : null; } catch (e) { return null; }
+  }
+  function drop(k) { try { localStorage.removeItem(PLAY + k); } catch (e) {} }
+  function goOn(d) {
+    const G = K.G, { balls, strikes, superUsed, chargeUsed, fullSung } = d.g;
+    S.runners = []; S.batterRunner = null; S.ball = null; S.view = G.top ? 'bat' : 'pitch';
+    if (K.art2d && K.art2d.walk3()) { S.intro = { t0: now(), walk: 1e9, dur: 1e9, swings: 0, wait: now() }; S.view = 'intro'; }
+    resetFielders(); K.hud();
+    K.banner('이어서 하기', `${G.inning}회 ${G.top ? '초' : '말'}`, `KT ${G.score.kt} : ${G.score.opp} ${K.OPP.short}`, 2000); K.crowd(1.5, 0.15);
+    K.later(2300, () => { if (d.next) return afterPA(); startPA(); Object.assign(G, { balls, strikes, superUsed, chargeUsed, fullSung }); keep(); K.hud(); });
+  }
+
   function startHalf() {
     const G = K.G;
-    G.outs = 0; G.balls = 0; G.strikes = 0; G.bases = [null, null, null];
+    G.outs = 0; G.balls = 0; G.strikes = 0; G.bases = [null, null, null]; keep();
     S.runners = []; S.batterRunner = null; S.ball = null;
     S.view = G.top ? 'bat' : 'pitch';
     if (K.art2d && K.art2d.walk3()) { S.intro = { t0: now(), walk: 1e9, dur: 1e9, swings: 0, wait: now() }; S.view = 'intro'; }      // 공수 교대 때 치는 화면이 잠깐 나오지 않게, 처음부터 덕아웃을 비춤
@@ -39,7 +61,7 @@
     G.superUsed = false; G.superArmed = false; G.charge = false; G.chargeUsed = false;
     S.ball = null; S.batterRunner = null; S.batterPose = 'stance'; S.pitcherPose = 'set'; S.aim = null; S.pitcherT0 = 0;
     S.view = G.top ? 'bat' : 'pitch';
-    resetFielders();
+    resetFielders(); G.fullSung = false; keep();
     const b = K.curBat();
     K.hud();
     document.getElementById('song').textContent = '';
@@ -58,6 +80,7 @@
   // ---------- 타자 등장 장면 ----------
   function walkUp(b, dur, url) {
     const G = K.G, st = G.stats[b.key] || { ab: 0, h: 0 }, el = id => document.getElementById(id);
+    G.song = G.top ? { b, url } : null;
     if (G.top) K.stopMusic();       // 앞에서 나오던 응원을 끊고 새 타자의 응원가만
     const walk = G.top ? 4600 : 3000;
     const my = S.intro = { t0: now(), walk, dur, swings: G.top ? (dur > 9000 ? 3 : 1) : 0, warm: S.intro && S.intro.wait };
@@ -73,7 +96,7 @@
     const go = () => {
       if (S.intro !== my || G.phase !== 'intro' || S.view !== 'intro') return;
       S.view = G.top ? 'bat' : 'pitch'; S.batterPose = 'stance';
-      if (url && !sung) { sung = true; K.playMusic(url, 0.4); } else K.duckMusic(0.3);      // 일찍 넘겨도 등장곡은 나옴
+      if (url && !sung) { sung = true; K.playMusic(url, ATBAT, true); } else K.duckMusic(ATBAT);      // 일찍 넘겨도 등장곡은 나옴
       K.cheer.pitching();
       K.later(G.top ? 900 : 300, firstPitch);
     };
@@ -81,7 +104,7 @@
     K.later(dur, go);
     const on = G.bases.map((r, i) => r ? i + 1 : '').join('');
     if (G.top) {
-      if (url) { K.later(3300, () => { if (S.intro === my && S.view === 'intro') { sung = true; K.playMusic(url, 0.85); } }); }
+      if (url) { K.later(3300, () => { if (S.intro === my && S.view === 'intro') { sung = true; K.playMusic(url, 0.85, true); } }); }
       else K.later(3300, () => { if (S.intro === my && S.view === 'intro') K.cheer.batter(b); });   // 이름을 부른 다음 응원가
       K.crowd(2.5, 0.16);
       K.later(700, () => K.call(false, 'kb' + b.order, K.voxName(b.name), on === '123' ? 'full' : on && Math.random() < 0.5 ? 'ron' + on : null, on.length > 1 ? K.maybe(0.35, 'a_chance') : null));
@@ -89,8 +112,17 @@
       K.later(400, () => K.call(false, 'bat' + b.order, K.voxName(b.name), on === '123' ? 'oppfull' : null, on === '123' ? K.maybe(0.6, 'a_crisis') : null));
     }
   }
+  // ---------- 타석 내내 나오는 응원곡 ----------
+  // 등장곡이 끝나면 처음부터 다시. 풀카운트 응원처럼 다른 곡이 끼어들었다가 끝나도 그 타자의 곡으로 돌아옴
+  const ATBAT = 0.42;                                  // 타석에 있을 때의 크기 (해설이 나오면 저절로 더 작아짐)
+  function keepSong() {
+    const G = K.G, s = G && G.song; if (!G || G.over || !G.top || !s || S.view !== 'bat' || G.phase === 'end' || K.curBat() !== s.b || K.musicOn()) return;
+    if (s.url) K.playMusic(s.url, ATBAT, true); else if (!K.cheer.tv) K.cheer.batter(s.b);
+  }
+  K.musicEnd = () => K.later(250, keepSong);
+  const songOff = () => { K.G.song = null; K.cheer.stop(); K.fadeMusic(700); };      // 아웃이면 서서히 끝냄
   function firstPitch() {
-    K.duckMusic(0.3);
+    K.duckMusic(K.G.top ? ATBAT : 0.3);
     nextPitch();
   }
   function nextPitch() {
@@ -99,7 +131,7 @@
     S.batterPose = G.buntArmed ? 'bunt' : 'stance'; S.pitcherPose = 'set'; S.ball = null;
     K.updateRunBtns();
     if (G.top) {
-      G.phase = 'windup';
+      G.phase = 'windup'; keepSong();
       if (!G.buntArmed && !G.stealArmed) K.hint('');
       K.later(700, () => {
         const inZone = Math.random() < 0.62;
@@ -120,7 +152,7 @@
     const G = K.G;
     G.phase = 'pitch';
     S.pitcherPose = 'pitch'; S.pitcherT0 = now();
-    K.duckMusic(0.3); if (!G.top) K.cheer.pitching();
+    K.duckMusic(G.top ? ATBAT : 0.3); if (!G.top) K.cheer.pitching();
     const pc = ++G.pc[G.top ? 'opp' : 'kt'];
     K.hud();
     if (K.talking() || t.super) { /* 다른 말을 하는 중이면 던지는 말은 생략 */ }
@@ -389,6 +421,7 @@
     S.ball = { mode: 'launch', t0: now(), from: b.to, spray, up: res.t === 'ground' ? -0.3 : 1, hold, hr: hr ? (res.super ? 2 : 1) : 0, hit: res.k === 'hit' };
     if (res.super) S.superHR = now();
     const go = () => {
+      if (!K.G || K.G.over) return;
       K.crowd(hr ? 3 : 1.6, res.k === 'hit' ? 0.3 : 0.18);
       if (res.super) S.shakeUntil = now() + 900; else if (hold) S.shakeUntil = now() + 520;
       if (res.t !== 'ground' && res.k !== 'bunt') K.flySound(hr ? 'hr' : 'hit', hr ? 0.85 : res.k === 'hit' ? 0.75 : 0.55);      // 땅볼과 번트는 날아가지 않음
@@ -440,25 +473,29 @@
     } else if (res.t === 'ground') {
       const key = pickOne(['3B', 'SS', '2B', '1B'].filter(k => k !== '1B' || Math.random() < 0.3));
       const f = POS[key];
-      const ang = Math.atan2(f[0], f[1]) + (Math.random() - 0.5) * 0.12;
+      const dv = dive(key === '1B' ? 0 : 0.2), way = f[0] < 0 ? 1 : -1;
+           // 가끔은 옆으로 빠지는 공을 몸을 날려 막고, 일어나서 던짐
+      const ang = Math.atan2(f[0], f[1]) + (dv ? way * 6.5 / Math.hypot(f[0], f[1]) : (Math.random() - 0.5) * 0.12);
       const dist = Math.hypot(f[0], f[1]) - 1.5;
       const L = land(dist, ang);
       const roll = 600 + dist * 10;
       segs.push({ from: [0, 0.6, 0.4], to: [L[0], 0.3, L[1]], t0: T, dur: roll, peak: 1.6, bounce: 3 });
-      catchBy = { key, pt: L, t: T + roll, kind: 'catch' };
+      if (dv) { res.dive = 'low'; setTimeout(() => { if (!G.over) K.call(true, 'dive'); }, T + roll - now()); }
+      catchBy = { key, pt: L, t: T + roll, kind: 'catch', dive: dv && { t: T + roll, dir: way, low: true } };
       const thr = key === '1B' ? 300 : 460;               // 1루수가 잡으면 2루수가 1루로 와서 받아요
       cover(key === '1B' ? '2B' : '1B', T, key === '1B' ? 1100 : 700);
-      ballAt = T + roll + 230 + thr;
+      ballAt = T + roll + (dv ? 760 : 230) + thr;
       segs.push({ from: [L[0], 1.4, L[1]], to: [19.4, 1.4, 19.4], t0: ballAt - thr, dur: thr, peak: key === '1B' ? 0.5 : 1.5 });
       end = ballAt + 450;
     } else {
       const key = pickOne(res.near ? ['SS', '2B', '3B', '1B'] : ['LF', 'CF', 'RF', 'SS', '2B']);
       const f = POS[key];
-      const L = [f[0] + (Math.random() - 0.5) * 8, f[1] + (Math.random() - 0.3) * 8];
+      const dv = res.dive = dive(0.3), far = f[1] > 50, way = far ? (Math.random() < 0.5 ? -1 : 1) : f[0] < 0 ? 1 : -1;      // 가끔은 낮고 빠른 공을 몸을 날려 잡음
+      const L = dv ? [f[0] + way * (far ? 11 + Math.random() * 3 : 7 + Math.random() * 1.5), f[1] + (Math.random() - 0.6) * 5] : [f[0] + (Math.random() - 0.5) * 8, f[1] + (Math.random() - 0.3) * 8];
       const dist = Math.hypot(L[0], L[1]);
-      const fly = 1200 + dist * 14;
-      segs.push({ from: [0, 1, 0.4], to: [L[0], 1.3, L[1]], t0: T, dur: fly, peak: 14 + dist * 0.25 });
-      catchBy = { key, pt: L, t: T + fly, kind: 'catch' };
+      const fly = dv ? 950 + dist * 10 : 1200 + dist * 14;
+      segs.push({ from: [0, 1, 0.4], to: [L[0], dv ? 0.6 : 1.3, L[1]], t0: T, dur: fly, peak: dv ? 7 + dist * 0.1 : 14 + dist * 0.25 });
+      catchBy = { key, pt: L, t: T + fly, kind: 'catch', dive: dv && { t: T + fly, dir: way } };
       end = T + fly + 500;
     }
     S.ball = { mode: 'field', segs, hr: res.t === 'hr', super: !!res.super, kt: G.top, judge: ballAt ? { at: ballAt, x: 19.4, z: 19.4 } : null };
@@ -475,6 +512,7 @@
       res.by = key; res.side = a;   // 해설이 방향을 맞게 말하도록
       const fd = S.fielders.find(f => f.key === key);
       if (fd) { fd.from = fd.pos.slice(); fd.to = catchBy.pt.slice(); fd.t0 = T + 150; fd.t1 = catchBy.t; }
+      if (fd && catchBy.dive) { fd.dive = catchBy.dive; fd.to[0] -= fd.dive.dir * 5; setTimeout(() => { if (!G.over) K.crowd(1.2, 0.22); }, fd.dive.t - now()); }      // 뻗은 글러브가 공에 닿게 몸은 5미터 앞에서
     }
     // 주자 이동
     const b = K.curBat();
@@ -502,6 +540,7 @@
     const gaps = [-0.42, 0, 0.42];
     return gaps.reduce((p, c) => (Math.abs(c - a) < Math.abs(p - a) ? c : p)) + (Math.random() - 0.5) * 0.25;
   }
+  const dive = p => Math.random() < p;
   const pickOne = a => a[(Math.random() * a.length) | 0];
 
   // ---------- 판정 결과 ----------
@@ -538,7 +577,7 @@
       case 'strike':
         G.strikes++;
         if (G.strikes >= 3) {
-          G.outs++; st.ab++; ko();
+          G.outs++; st.ab++; ko(); if (ktB) songOff();
           K.pop('삼진!', ktB ? 'blue' : '');
           if (ktB) K.call(true, G.outs < 3 ? ['ko1', 'ko2'] : 'ko1', outLine(), K.maybe(0.4, 'a_k1', 'a_sw3'));
           else K.sayOr('v_k', pickOne(['삼진! 멋진 공이에요!', '삼진 아웃! 최고의 투구!']), true);
@@ -564,7 +603,7 @@
       case 'foul':
         if (G.strikes < 2) G.strikes++;
         else if (o.bunt) {   // 2스트라이크 번트 파울은 삼진
-          G.outs++; st.ab++; ko(); G.buntArmed = false;
+          G.outs++; st.ab++; ko(); songOff(); G.buntArmed = false;
           K.pop('삼진!', 'blue'); K.call(true, 'buntk', outLine());
           return endPA(1500);
         }
@@ -593,14 +632,16 @@
       case 'out':
         st.ab++;
         G.outs++;
-        verdict('아웃!', ktB ? 'blue' : '', !ktB);
-        K.call(true, o.t === 'ground' ? (o.by === 'SS' ? 'gr2' : o.by === '2B' ? 'gr3' : o.by === '1B' ? 'line' : 'gr1')
+        verdict(o.dive === true ? '다이빙 캐치!' : '아웃!', ktB ? 'blue' : '', !ktB);
+        if (o.dive === true) K.call(true, 'dive', outLine(), !ktB ? K.maybe(0.6, 'a_out2') : null);
+        else K.call(o.dive !== 'low', o.t === 'ground' ? (o.by === 'SS' ? 'gr2' : o.by === '2B' ? 'gr3' : o.by === '1B' ? 'line' : 'gr1')
           : o.by === 'CF' ? ['fl1', 'fl2'] : 'fl1', outLine(), !ktB ? K.maybe(0.35, 'nice', 'a_out2') : K.maybe(0.35, 'a_out1'));
-        return endPA(1600);
+        return endPA(o.dive ? 2300 : 1600);
     }
     K.hud();
-    if (ktB && G.balls === 3 && G.strikes === 2) K.later(400, () => K.cheer.chant('full'));
-    K.later(ktB && G.balls === 3 && G.strikes === 2 && o.k !== 'foul' && K.cheer.any ? 4500 : 1200, nextPitch);
+    const full = ktB && G.balls === 3 && G.strikes === 2 && !G.fullSung;       // 풀카운트 응원은 한 타석에 한 번만
+    if (full) { G.fullSung = true; K.later(400, () => K.cheer.chant('full')); }
+    keep(); K.later(full && o.k !== 'foul' && K.cheer.any ? 4500 : 1200, nextPitch);
   }
   // ---------- 해설 멘트 고르기 ----------
   const oppNo = () => Math.max(0, TEAMS.findIndex(t => t.name === K.OPP.name));
@@ -634,13 +675,15 @@
     const G = K.G; if (G.now) { G.now.st.rbi += G.score[G.now.sd] - G.now.had; G.now = null; }
     G.phase = 'end';
     G.buntArmed = false; G.stealArmed = false;
-    G.bat[K.batSide()]++;
-    K.later(wait, () => {
-      S.runners = []; S.ball = null;
-      K.hud();
-      if (!G.top && G.inning >= 3 && G.score.opp > G.score.kt) return gameOver();
-      if (G.outs >= 3) endHalf(); else startPA();
-    });
+    G.bat[K.batSide()]++; keep(true);
+    K.later(wait, afterPA);
+  }
+  function afterPA() {
+    const G = K.G;
+    S.runners = []; S.ball = null;
+    K.hud();
+    if (!G.top && G.inning >= 3 && G.score.opp > G.score.kt) return gameOver();
+    if (G.outs >= 3) endHalf(); else startPA();
   }
   function endHalf() {
     const G = K.G;
@@ -673,6 +716,7 @@
     else if (k < o) K.call(true, 'tw' + oppNo(), 'lose', 'a_lose');
     else K.call(true, 'draw');
     S.view = 'bat'; S.celebrate = k > o; if (K.leagueEnd) K.leagueEnd(G);
+    drop(kind(G));                                      // 다 끝난 경기는 이어서 할 것이 없음
     K.show('result');
   }
 
@@ -681,5 +725,5 @@
     S.fielders = keys.map(k => ({ key: k, pos: POS[k].slice(), from: null, to: null, t0: 0, t1: 0 }));
   }
 
-  Object.assign(K, { nextPitch, firstPitch, startHalf, startPA, onSwing, onBunt, onSteal, stealBase, pickAim, doThrow, ballArrived, resetFielders, ZONE, PATH, DIFFS, timing });
+  Object.assign(K, { nextPitch, firstPitch, startHalf, startPA, onSwing, onBunt, onSteal, stealBase, pickAim, doThrow, ballArrived, resetFielders, ZONE, PATH, DIFFS, timing, saved, goOn, playInField });
 })();

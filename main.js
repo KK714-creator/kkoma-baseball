@@ -28,14 +28,20 @@
     K.unlock();
     K.hush(); K.bedOn();
     K.call(true, 'game_start');
-    K.newGame(team); if (lg) Object.assign(K.G, { league: true, title: lg.title, noTie: lg.noTie }); if (K.leagueButtons) K.leagueButtons(!!lg);
+    K.newGame(team); if (lg) Object.assign(K.G, { league: true, title: lg.title, noTie: lg.noTie, tag: lg.tag }); if (K.leagueButtons) K.leagueButtons(!!lg);
     K.show('game');
     K.resize();
     K.startHalf();
   }
+  // 하던 경기를 이어서 (d = flow.js의 keep이 저장해 둔 것)
+  K.resume = d => {
+    K.unlock(); K.hush(); K.bedOn();
+    K.selTeam = TEAMS[d.opp]; K.loadGame(K.selTeam, d); K.leagueButtons(!!d.g.league);
+    K.show('game'); K.resize(); K.goOn(d);
+  };
   // ---------- 전체화면 ----------
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-  function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 5000); }
+  function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); CLOCK.cancel(toast.t); toast.t = CLOCK.later(() => el.classList.remove('on'), 5000); }
   K.toast = toast;
   function goFull(silent) {
     try {
@@ -47,10 +53,9 @@
     } catch (e) { if (!silent) toast('여기서는 전체화면이 막혀 있어요. 사파리 주소창 왼쪽 가가(ᴀA) → 도구 막대 가리기를 눌러 보세요.'); }
   }
   $('fsBtn').onclick = () => goFull(false);
-  $('fsBtn2').onclick = () => goFull(false);
   $('startBtn').onclick = () => { if (!fsEl()) goFull(true); K.selTeam && begin(K.selTeam); };
   $('setBtn').onclick = () => { K.unlock(); SET.open(); };
-  K.begin = begin; K.quiet = () => quiet(); K.goFull = () => { if (!fsEl()) goFull(true); };
+  K.begin = begin; K.quiet = () => quiet(); K.goFull = both => { if (both) goFull(false); else if (!fsEl()) goFull(true); };
   $('againBtn').onclick = () => { if (K.G && K.G.league) { if (K.leagueFilm()) return K.ending(); quiet(); K.openLeague(); } else begin(K.selTeam); };
   function quiet() { K.clearTimers(); K.stopMusic(); K.hush(); K.bedOff(); S.celebrate = false; }
   $('homeBtn').onclick = () => {
@@ -65,7 +70,10 @@
   $('buntBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); K.onBunt(); });
   $('stealBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); K.onSteal(); });
   // 난이도 선택
-  function showDiff() { document.querySelectorAll('.diff [data-d]').forEach(b => b.classList.toggle('sel', b.dataset.d === K.diff())); }
+  function showDiff() { document.querySelectorAll('.diff [data-d]').forEach(b => b.classList.toggle('sel', b.dataset.d === K.diff())); showGuide(); }
+  // 어려움에서만 고르는 '공 자리 표시' (스트라이크 존과 공이 오는 자리의 동그라미)
+  function showGuide() { document.querySelectorAll('[data-guide]').forEach(b => { b.hidden = K.diff() !== 'hard'; b.textContent = K.guide() ? '공 자리 표시: 보임' : '공 자리 표시: 안 보임'; b.setAttribute('aria-pressed', K.guide()); }); }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-guide]'); if (b) { K.setGuide(!K.guide()); showGuide(); K.beep(660, 0.05, 'square', 0.06); } });
   K.showDiff = showDiff;
   document.querySelectorAll('#diffSel button').forEach(b => b.onclick = () => { K.setDiff(b.dataset.d); showDiff(); K.beep(660, 0.05, 'square', 0.06); });
   showDiff();
@@ -86,12 +94,16 @@
     }
   });
   window.addEventListener('keydown', e => {
+    if (CLOCK.on || !$('game').classList.contains('on')) return;
     if (e.code === 'Space') { e.preventDefault(); K.onSwing(); }
     if (e.code === 'Enter') K.doThrow();
   });
 
   // ---------- 매 프레임 ----------
+  let seenW = 0, seenH = 0;
   function frame() {
+    if (CLOCK.on && seenW === K.W && seenH === K.H) return requestAnimationFrame(frame);       // 일시정지: 마지막 그림 그대로
+    seenW = K.W; seenH = K.H;
     const t = performance.now();
     const G = K.G;
     const inGame = $('game').classList.contains('on');

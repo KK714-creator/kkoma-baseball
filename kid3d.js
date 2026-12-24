@@ -3,7 +3,7 @@
 // 3D 파일을 못 받았거나 기기가 3D를 못 하면 ok()가 거짓이고, 전처럼 2D 그림이 나와요.
 (function () {
   'use strict';
-  const K = window.__K, { S, ctx: g } = K, V = '?v=1225d';
+  const K = window.__K, { S, ctx: g } = K, V = '?v=1225e';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
   // 카메라: 그림 속 홈플레이트, 투수판, 타석 선에서 계산한 값 (소실점 x, y, 초점 거리, 눈높이 미터)
   // bat = KT가 치는 화면(1671 x 941), kt = KT가 던지는 화면(1344 x 756, 투수판 폭 0.61m와 홈플레이트 폭 0.43m에서 잼)
@@ -215,12 +215,12 @@
   }
   function follow(p, P, w) { p.root.position.x += P.step * w; p.root.updateMatrixWorld(true); }
   const swingF = (s, f0) => s < 50 ? lp(f0, Math.max(f0, 27.5), ease(s / 50)) : s < CONTACT ? lp(Math.max(f0, 27.5), HIT, (s - 50) / 75) : HIT + 19 * (1 - Math.pow(1 - cl((s - CONTACT) / 560, 0, 1), 1.7));
-  const waitF = t => (t * 0.024) % 45;
+  const waitF = t => 12 + 0.7 * Math.sin(t / 900);      // 치기 전에는 가만히: 숨만 쉬듯 아주 조금
   // 휘두르는 자세: s = 누른 뒤 흐른 시간
   function swung(p, s, o) {
     facing(p, ease(cl(s / 105, 0, 1)));
     if (o.hr && s > CONTACT) { const w = cl((s - CONTACT) / 14, 0, 1), f = HRHIT + 0.034 * (s - CONTACT); p.pose([['홈런', f, w], ['스윙', HIT, 1 - w]]); }
-    else p.pose([['스윙', swingF(s, o.f0), 1]]);
+    else { const w = ease(cl(s / 45, 0, 1)); p.pose(w < 1 ? [['스윙', swingF(s, o.f0), w], ['타격준비', waitF(performance.now()), 1 - w]] : [['스윙', swingF(s, o.f0), 1]]); }       // 가만히 서 있다가 바로 휘두르기로
     if (o.plan) { const w = s < CONTACT ? ease(cl((s - 40) / 80, 0, 1)) : 1 - ease(cl((s - CONTACT) / 150, 0, 1)); p.root.position.x = o.x0 + o.plan.step * (s < CONTACT ? lp(0.6 * o.f0 / LOAD, 1, ease(cl(s / 100, 0, 1))) : 1); p.root.updateMatrixWorld(true); if (w > 0.002) p.bat(o.plan.rot, o.plan.d, w); }
   }
   // 방망이가 지나간 자국

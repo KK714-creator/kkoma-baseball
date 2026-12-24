@@ -23,6 +23,7 @@
     ['으랏차차', 2001, 2129], ['Oh kt wiz', 2129, 2210], ['마법의 성', 2210, 2306], ['위닝케이티', 2306, 2421], ['we are the kt wiz', 2421, 2517], ['승리의 함성', 2517, 2611],
     ['Passion', 2611, 2722], ['너와 내가 우리가 되어', 2722, 2826], ['Lets go kt wiz', 2826, 2914], ['kt의 승리 위해', 2914, 3021]];
   let defOn = 0, held = false, quietAt = 0, aimT = 0, order = [];      // defOn: 0 꺼짐, 1 영상, 2 직접 넣은 음악
+  let again = false;                                   // 타자가 타석에 있는 동안 그 선수의 응원가를 되풀이
   const nextSong = () => { if (!order.length) order = DEF.map((_, i) => i).sort(() => Math.random() - 0.5); return DEF[order.pop()]; };
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let on = true; try { on = localStorage.getItem(LS) !== 'off'; } catch (e) {}
@@ -60,7 +61,7 @@
   }
   function play(s, e, label, vol) {
     if (!on || failed || K.muted()) return false;
-    prep = false; defOn = 0; held = false; seg = [s, e]; t0 = performance.now(); wantVol = vol || 90;
+    prep = false; defOn = 0; held = false; again = false; seg = [s, e]; t0 = performance.now(); wantVol = vol || 90;
     box.classList.add('on');
     if (ready) start();
     return true;
@@ -98,6 +99,7 @@
       tip.textContent = '▶ 한 번 눌러주세요';
       if (!locked) return;
       if (c >= seg[1] - 0.4 || c < seg[0] - 1.5) {
+        if (again && K.G && K.G.top && K.S.view !== 'field') return start();
         if (!defOn) return hide();
         const s = nextSong(); seg = [s[1], s[2]]; t0 = performance.now(); return start();       // 한 곡이 끝나면 다음 곡
       }
@@ -107,7 +109,7 @@
   }, 200);
 
   const songOf = b => { const n = Object.keys(SONG).find(k => String(b.name).includes(k)); return n ? SONG[n] : null; };
-  const last = {};
+  const last = {}; let was = false;
   K.cheer = {
     get on() { return on && !failed; },
     get any() { return (on && !failed) || SET.hasMusic(); },
@@ -115,7 +117,7 @@
     batter(b) {
       const s = songOf(b), my = ++req;
       if (!s || !on || failed) return this.chant('any');
-      if (my === req) play(s[0], s[1], '', 90);
+      if (my === req && play(s[0], s[1], '', 90)) again = true;
     },
     // 직접 넣은 음악이 있으면 그것만 재생하고, 없을 때만 영상
     chant(k) {
@@ -138,6 +140,9 @@
       if (!seg) return;
       if (defOn) { if (defOn === 1 && (iOS || small()) && K.G.phase !== 'intro') hold(); return; }
       if (iOS || window.innerHeight < 560) hide(); else wantVol = 40; },
+    // 일시정지: 영상도 그 자리에서 멈췄다가 이어서
+    hold(v) { try { if (!ready || !seg) return; if (v) { was = yt.getPlayerState() === 1; if (was) yt.pauseVideo(); } else if (was) { was = false; yt.playVideo(); } } catch (e) {} },
+    get tv() { return on && !failed; },
     stop: hide, load
   };
   function video(k) {

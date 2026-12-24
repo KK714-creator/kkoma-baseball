@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1225d';
+  const BW = 1671, BH = 941, V = '?v=1225e';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {
@@ -237,6 +237,7 @@
     drawBall(f(k), i => !b.hold && k - i * 0.035 > 0 ? f(k - i * 0.035) : null);
   }
   function zone(b, t) {
+    if (!K.guide()) return;                             // 어려움에서 '공 자리 표시'를 껐을 때
     const ready = b && b.mode === 'pitch' && !b.done;
     g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(ZN.x - ZN.w, ZN.y - ZN.h, ZN.w * 2, ZN.h * 2);
     for (const [w, col] of [[15, 'rgba(70,24,0,.75)'], [8, '#ff9a1f']]) {                              // 네 귀퉁이만 주황색으로
@@ -276,20 +277,16 @@
     g.globalAlpha = a; arm(k, deg, dx, dy);
   }
   const waggle = t => 1.6 * Math.sin(t / 380) + 0.8 * Math.sin(t / 167);     // 기다릴 때 방망이를 살살 흔들기
-  function liftAt(b, t) {                               // 0 = 서서 기다리기, 1 = 발 내딛기
-    if (!b || b.mode !== 'pitch') return 0;
-    let k = cl((t - b.t0 - b.dur * 0.42) / 260, 0, 1);
-    if (b.done) k = Math.min(k, cl(1 - (t - b.t0 - b.dur - 320) / 340, 0, 1));
-    return ease(k);
-  }
+  // 치기 전에는 가만히 서 있음. 발을 먼저 내디디면 언제 쳐야 할지 헷갈려서, 내딛기는 휘두를 때만 (0 = 서서 기다리기)
+  const liftAt = () => 0;
   function standing(b, t, lift, deg, l) {
     g.save(); lean((l || 0) + (1 - lift) * 0.003 * Math.sin(t / 620), 1 + (1 - lift) * 0.004 * Math.sin(t / 330));
-    g.translate(-34 * (1 - lift), 0); put(lift < 0.3 ? 'stand_body' : 'stride_body'); arm('bat', deg == null ? (1 - lift) * waggle(t) - 4 * lift : deg); g.restore();
+    g.translate(-34 * (1 - lift), 0); put(lift < 0.3 ? 'stand_body' : 'stride_body'); arm('bat', deg == null ? (1 - lift) * 0.25 * waggle(t) - 4 * lift : deg); g.restore();
   }
   // 휘두르기: s = 버튼을 누른 뒤 흐른 시간
   function swinging(b, t, s) {
     if (s < 88) {
-      const T0 = S.swingT0, l0 = liftAt(b, T0), r0 = (1 - l0) * waggle(T0) - 4 * l0, lift = Math.max(l0, cl(l0 + s / 60, 0, 1));
+      const T0 = S.swingT0, l0 = liftAt(b, T0), r0 = (1 - l0) * 0.25 * waggle(T0) - 4 * l0, lift = Math.max(l0, cl(l0 + s / 60, 0, 1));
       if (s < 42) { const u = ease(s / 42); return standing(b, t, lift, lp(r0, -10, u), -0.012 * u); }            // 뒤로 힘 모으기
       const u = (s - 42) / 46;                                                                                  // 방망이가 몸 뒤로 눕고, 두 손이 앞으로 나옴
       g.save(); lean(-0.012 + 0.014 * u);
@@ -360,7 +357,7 @@
       let s = t - S.swingT0;
       if (b && b.mode === 'pitch') swingAim(b.to, b.missSwing); else if (out) swingAim(b.from);
       if (out) { const d = Math.max(0, t - b.t0), F = b.hold || FREEZE, c = b.hold ? 0.012 : 0.12; s = CONTACT + (d < F ? d * c : F * c + d - F); } else if (b && b.pending) s = Math.min(s, CONTACT);
-      o.s = s; o.lift = liftAt(b && b.mode === 'pitch' ? b : null, S.swingT0) || 0.6; if (b) o.aim = SA.hit;
+      o.s = s; if (b) o.aim = SA.hit;
     }
     K.kid.batter(b, t, o);
   }
@@ -606,6 +603,7 @@
       if (b.hr || (nx && nx.t0 - te < 20)) return;       // 홈런이거나, 떨어져서 계속 굴러가는 공
       let who = null, best = 6;
       S.fielders.forEach(f => { const e = f.to || f.pos, d = Math.hypot(e[0] - sg.to[0], e[1] - sg.to[2]); if (d < best) { best = d; who = f; } });
+      const dv = S.fielders.find(f => f.dive && Math.abs(f.dive.t - te) < 2); if (dv) { plan.get[i] = { who: dv, te, pose: 'dive', at: [dv.to[0] + dv.dive.dir * 1.3, dv.to[1]], thr: nx ? nx.t0 : 0, dir: nx && ground(nx.to[0], nx.to[2])[0] < ground(sg.to[0], sg.to[2])[0] }; return; }
       const side = !!(who && who.to && b.judge && !nx), e = who && (who.to || who.pos);
       if (who) plan.get[i] = { who, te, side, pose: side ? (sg.from[2] < 0 ? 'tag' : 'reach') : !sg.bounce && sg.to[1] > 1 ? 'up' : 'ready', at: side ? [e[0] + (sg.from[2] < 0 ? TAG : SIDE)[0], e[1] + (sg.from[2] < 0 ? TAG : SIDE)[1]] : e, thr: nx ? nx.t0 : 0, dir: nx && ground(nx.to[0], nx.to[2])[0] < ground(sg.to[0], sg.to[2])[0] };
     });
@@ -621,13 +619,25 @@
     const c = ground(x, z), lift = u => u * 0.89;
     let X = c[0], Y = c[1] - y * lift(c[2]), r = Math.max(4 / cam.z, 9 * Math.pow(c[2] / 18, 0.75) * (1 + y / 75));
     const e = ground(sg.to[0], sg.to[2]), a = ground(sg.from[0], sg.from[2]);
-    if (got) { const p = ptOf(got.pose, got.at[0], got.at[1], got.side && got.pose !== 'tag'), k = s * s; X += (p[0] - e[0]) * k; Y += (p[1] - e[1] + sg.to[1] * lift(e[2])) * k; r *= 1 - 0.15 * k; }
+    if (got) { const p = got.pose === 'dive' ? divePt(got.who, t) : ptOf(got.pose, got.at[0], got.at[1], got.side && got.pose !== 'tag'), k = s * s; X += (p[0] - e[0]) * k; Y += (p[1] - e[1] + sg.to[1] * lift(e[2])) * k; r *= 1 - 0.15 * k; }
     if (b.hr) { const k = s * s; Y -= (b.super ? 175 : 34) * k; r *= 1 - (b.super ? 0.55 : 0.1) * k; }       // 관중석으로, 슈퍼 홈런은 경기장 밖 하늘로
     if (from) { const p = ptOf('throw', from.at[0], from.at[1], from.dir), k = (1 - s) * (1 - s); X += (p[0] - a[0]) * k; Y += (p[1] - a[1] + sg.from[1] * lift(a[2])) * k; }
     else if (i === 0 && sg.from[2] < 0) { const p = ptOf('catch', ...CATCH), k = (1 - s) * (1 - s); X += (p[0] - a[0]) * k; Y += (p[1] - a[1] + sg.from[1] * lift(a[2])) * k; }       // 포수가 던짐 (도루)
     else if (i === 0) Y -= 24 * (1 - s) * (1 - s);
     if (got && got.thr && t > got.thr - 130) { const p = ptOf('throw', got.at[0], got.at[1], got.dir), u = cl((t - got.thr + 130) / 110, 0, 1); X = lp(X, p[0], u); Y = lp(Y, p[1], u); }
     return [X, Y, r, c[0], c[1], y];
+  }
+  // 몸을 날려 잡기: 손을 뻗은 그림(up)을 옆으로 눕혀 날아가고, 미끄러지고, 일어남. f.dive = { t: 잡는 때, dir: 1 오른쪽 / -1 왼쪽, low: 땅볼 }
+  function diving(f, t) {
+    const v = f.dive, d = v ? t - v.t : -1e9; if (d < -360) return null;
+    const stay = v.low ? 150 : 520, rise = v.low ? 240 : 340, a = ease(cl((d + 360) / 270, 0, 1)), b = ease(cl((d - stay) / rise, 0, 1)); if (v.low && b >= 1) return null;
+    return { rot: v.dir * 1.36 * a * (1 - b), up: 52 * a * (1 - b) + (d < 0 ? 36 * Math.sin((d + 360) / 360 * Math.PI) : 0), slide: v.dir * slideTo(d), dust: d };
+  }
+  const slideTo = d => 1.3 * (1 - Math.pow(1 - cl(d / 340, 0, 1), 2));
+  function divePt(f, t) {
+    const now = diving(f, t); if (!now && f.dive.low && t > f.dive.t) return ptOf('ready', f.pos[0] + f.dive.dir * 1.3, f.pos[1]);       // 일어나서 던지기 전
+    const D = now || { rot: 0, up: 0, slide: f.dive.dir * 1.3 }, p = FP.up, c = ground(f.pos[0] + D.slide, f.pos[1]), q = sizeAt(c[2]), x = (p[4] - p[3]) * f.dive.dir, y = p[5] - p[2], C = Math.cos(D.rot), S1 = Math.sin(D.rot);
+    return [c[0] + (x * C - y * S1) * q, c[1] + (p[1] * 0.04 - D.up + x * S1 + y * C) * q];
   }
   const CATCH = [-2.3, -2.2];                           // 포수 자리: 홈 바로 뒤, 주자를 가리지 않게 살짝 왼쪽
   const defFace = i => (i * 2 + (K.G.top ? oppIdx() * 2 + 3 : 1)) % 9;       // 수비수 여덟 명이 모두 다른 얼굴
@@ -646,8 +656,10 @@
       }
       plan.get.forEach(q => {
         if (q.who !== f) return;
-        if (q.thr && t > q.thr - 130 && t < q.thr + 480) { k = 'throw'; o = { flip: q.dir }; }
-        else if (t > q.te - (q.pose === 'up' ? 200 : q.pose === 'ready' ? 60 : 260) && (!q.thr || t < q.thr)) {
+        if (q.thr && t > q.thr - 130 && t < q.thr + 480) { k = 'throw'; o = { flip: q.dir }; if (f.dive) sx = f.dive.dir * 1.3; }
+        else if (q.pose === 'dive') {
+          const D = diving(f, t); if (D) { k = 'up'; o = { flip: f.dive.dir < 0, rot: D.rot, up: D.up, dive: D.dust, mid: 2.6 * D.rot / 1.36 }; sx = D.slide; } else if (t > q.te) sx = f.dive.dir * 1.3;
+        } else if (t > q.te - (q.pose === 'up' ? 200 : q.pose === 'ready' ? 60 : 260) && (!q.thr || t < q.thr)) {
           k = q.pose; const d = t - q.te; o = { flip: q.side && k !== 'tag', sy: d > 0 && d < 260 ? 1 - 0.07 * Math.sin(d / 260 * Math.PI) : 1 };        // 공을 받는 순간 살짝 눌림
         }
       });
@@ -711,7 +723,7 @@
   }
   // 화면이 볼 곳: 공을 따라가다가, 공이 멈추면 아직 뛰는 주자를 봄
   const cam = { x: 672, y: 400, z: 1, t: 0 };
-  let tight = 0;
+  let tight = 0, dash = 0, dasher = null;               // dash: 몸을 날려 잡는 순간 그 수비수에게 다가가는 정도
   function look(b, t, vw, vh) {
     let f = null;
     if (b) {
@@ -719,8 +731,9 @@
       if (over) for (const r of S.runners) if (r.to > r.from && t < r.t0 + r.per * (r.to - r.from) + 300) { const p = baseAt(r.from + (r.to - r.from) * cl((t - r.t0) / (r.per * (r.to - r.from)), 0, 1)), c = ground(p[0], p[1]); f = [c[0], c[1] - 50]; }
       if (!f && !(over && b.hr)) f = ballAt(b, t);
       if (tight > 0) { const c = ground(b.judge.x + SIDE[0] * 0.4, b.judge.z); f = [lp(f ? f[0] : c[0], c[0], tight), lp(f ? f[1] : c[1], c[1] - 34, tight)]; }
+      if (dash > 0) { const v = dasher.dive, c = ground(dasher.to[0] + v.dir * 3, dasher.to[1]); f = [lp(f ? f[0] : c[0], c[0], dash), lp(f ? f[1] : c[1], c[1] - 24, dash)]; }
     }
-    const gain = tight > 0 ? 1 : cl(1.25 - vw / FW * 0.65, 0.6, 1), snap = t - cam.t > 400 || t < cam.t;       // 화면이 좁을수록 바짝 따라감
+    const gain = tight > 0 ? 1 : dash > 0 ? lp(cl(1.25 - vw / FW * 0.65, 0.6, 1), 1, dash) : cl(1.25 - vw / FW * 0.65, 0.6, 1), snap = t - cam.t > 400 || t < cam.t;       // 화면이 좁을수록 바짝 따라감
     if (snap) { cam.x = 672; cam.y = 440; }
     if (f || snap) {
       const e = snap && !f ? 1 : 1 - Math.exp(-cl(t - cam.t, 0, 60) / 170);
@@ -764,15 +777,18 @@
     readPlay(b);
     // 아웃·세이프가 갈리는 순간에는 그 베이스를 크게 보여 줌
     const J = b && b.judge; tight = J ? ease(cl((t - J.at + 620) / 380, 0, 1)) * (1 - ease(cl((t - J.at - 900) / 400, 0, 1))) : 0;
-    let z = Math.max(W / FW, H / FH) * (1 + 0.6 * tight * cl(W / FW * 1.3, 0.35, 1)), m = 0;
+    dasher = b ? S.fielders.find(f => f.dive) : null; dash = dasher ? ease(cl((t - dasher.dive.t + 620) / 420, 0, 1)) * (1 - ease(cl((t - dasher.dive.t - (dasher.dive.low ? 230 : 1050)) / 380, 0, 1))) : 0;
+    let z = Math.max(W / FW, H / FH) * (1 + 0.6 * tight * cl(W / FW * 1.3, 0.35, 1) + (!dasher || dasher.dive.low ? 0.85 : dasher.to[1] > 50 ? 2.2 : 1.5) * dash), m = 0;
     if (S.shakeUntil && t < S.shakeUntil) { m = (S.shakeUntil - t) / 900 * 16; z *= 1 + m / 300; }
     cam.z = z; look(b, t, W / z, H / z);
     g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x + (Math.random() - 0.5) * m * 0.5, -cam.y + (Math.random() - 0.5) * m * 0.5);
     g.drawImage(im, 0, 0, FW, FH); board();
     const all = [...fielders(di, t), ...runners(ri, t)].sort((p, q) => q.z - (q.near || 0) - p.z + (p.near || 0));
-    all.forEach(p => shade(p.x, p.z, p.wide, 0.42 * (p.o.a == null ? 1 : p.o.a)));
-    const Q = catcherNow(b, t), qp = Q && all.find(p => p.who === Q.who); if (qp) ring(qp, t);
+    all.forEach(p => shade(p.x + (p.o.mid || 0), p.z, p.wide + Math.abs(p.o.mid || 0) * 26, 0.42 * (p.o.a == null ? 1 : p.o.a)));
+    const Q = catcherNow(b, t), qp = Q && all.find(p => p.who === Q.who); if (qp && qp.o.dive == null) ring(qp, t);
     if (b) b.segs.forEach((sg, i) => { if (!b.hr && !plan.get[i] || sg.bounce) { const c = ground(sg.to[0], sg.to[2]); puff(c[0], c[1], (t - sg.t0 - sg.dur) / 420, 9); } });       // 공이 떨어진 자리
+    if (dasher) diveBack(t);
+    all.forEach(p => { if (p.o.dive != null) diveGhost(p, t); if (p.o.dive > 0) { const c = ground(p.x, p.z), q = sizeAt(c[2]), m = p.who.dive.dir; for (let j = 0; j < 4; j++) puff(c[0] + m * (30 + j * 62) * q, c[1] + 4 * q, (p.o.dive - j * 45) / 460, 26 * q); } });       // 몸이 땅에 닿은 자리의 흙먼지
     all.forEach(p => {
       if (p.k === 'slide' && p.o.dust) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 260 + j / 3) % 1; fx('dust', c[0] + d * (70 + u * 70) * q, c[1] - (14 + 26 * u) * q, (34 + 40 * u) * q, 0.85 * (1 - u)); } }
       else if (p.o.run) { const c = ground(p.x, p.z), q = sizeAt(c[2]), d = p.o.flip ? 1 : -1; for (let j = 0; j < 3; j++) { const u = (t / 330 + j / 3) % 1; g.fillStyle = `rgba(236,214,180,${0.5 * (1 - u)})`; g.beginPath(); g.arc(c[0] + d * (48 + u * 60) * q, c[1] - u * 16 * q, (7 + u * 13) * q, 0, 7); g.fill(); } }
@@ -784,8 +800,9 @@
       row(); const s0 = b.segs[0], v = cl((t - s0.t0) / 260, 0, 1) * (1 - cl((t - s0.t0 - s0.dur + 260) / 260, 0, 1));
       if (v > 0) { const p = ballAt(b, t), q = g.createRadialGradient(p[0], p[1], 40, p[0], p[1], 520); q.addColorStop(0, 'rgba(6,8,40,0)'); q.addColorStop(1, `rgba(6,8,40,${(b.super ? 0.44 : 0.34) * v})`); g.fillStyle = q; g.fillRect(-60, -60, FW + 120, FH + 120); }
     }
-    if (qp && POSN[Q.who.key]) nameTag(qp.x, qp.z, POSN[Q.who.key], 'rgba(190,84,0,.92)');
+    if (qp && POSN[Q.who.key]) nameTag(qp.x + (qp.o.mid || 0), qp.z, POSN[Q.who.key], 'rgba(190,84,0,.92)');
     if (b) fieldBalls(b, t);
+    if (dasher) diveFront(t);
     if (!big) row();
     g.restore();
     verdict(b, t);
@@ -793,6 +810,33 @@
       b.boom = true; K.fireworks(b.super ? 10 : 5); S.cheerUntil = t + (b.super ? 5000 : 3000);
       if (b.super) { S.shakeUntil = t + 900; K.crowd(3.5, 0.35); K.fanfare(); }
     }
+  }
+  // 다이빙 캐치의 특수 효과. 뒤(back): 주변이 살짝 어두워지고 옅은 빛줄기와 땅의 고리, 날아가는 몸의 잔상. 앞(front): 글러브 바깥에 튀는 작은 별
+  function diveBack(t) {
+    const f = dasher, v = f.dive, d = t - v.t; if (dash <= 0.02) return;
+    const e = ground(f.to[0] + v.dir * 5, f.to[1]), q = sizeAt(e[2]), P = d > -10 ? divePt(f, t) : [e[0], e[1] - 40 * q], X = P[0], Y = P[1], R = 330 * q, big = v.low ? 0.6 : 1;
+    const G = g.createRadialGradient(X, Y, R * 0.9, X, Y, R * 4.2); G.addColorStop(0, 'rgba(6,8,40,0)'); G.addColorStop(1, `rgba(6,8,40,${0.36 * dash * big})`); g.fillStyle = G; g.fillRect(-60, -60, FW + 120, FH + 120);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 18; i++) {                      // 수비수에게 모여드는 빛줄기
+      const r = Math.abs(Math.sin(i * 57.3) * 913.7) % 1, a = i / 18 * Math.PI * 2 + r * 0.2, k = (t / 420 + r) % 1, r0 = R * (1.5 + 2.2 * (1 - k)), w = 0.012 + 0.018 * r;
+      g.fillStyle = `rgba(255,${200 + 50 * r | 0},120,${0.2 * dash * big * Math.sin(k * Math.PI)})`; g.beginPath(); g.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0); g.lineTo(X + Math.cos(a - w) * (r0 + R * 1.6), Y + Math.sin(a - w) * (r0 + R * 1.6)); g.lineTo(X + Math.cos(a + w) * (r0 + R * 1.6), Y + Math.sin(a + w) * (r0 + R * 1.6)); g.fill();
+    }
+    g.restore();
+    if (d > 0 && d < 360) { const u = d / 360; g.strokeStyle = `rgba(255,226,120,${0.45 * (1 - u) * big})`; g.lineWidth = 14 * q * (1 - u) + 1; g.beginPath(); g.ellipse(X - v.dir * 110 * q, Y + 40 * q, R * (0.7 + 0.8 * u), R * (0.22 + 0.25 * u), 0, 0, 7); g.stroke(); }      // 땅에 퍼지는 옅은 고리 (선수 뒤에 그림)
+  }
+  function diveFront(t) {                               // 선수를 가리지 않게: 글러브 바깥쪽에만 작고 짧게
+    const f = dasher, v = f.dive, d = t - v.t; if (d < 0 || d > 700) return;
+    const P = divePt(f, t), q = sizeAt(ground(f.to[0], f.to[1])[2]), N = v.low ? 4 : 6, u = d / 700;
+    if (d < 200) { const w = d / 200; fx('hit', P[0] + v.dir * 34 * q, P[1] - 6 * q, 46 * q * back(w * 1.8), 0.85 * (1 - w * w), 0.2); }
+    for (let i = 0; i < N; i++) {                       // 글러브 쪽 바깥으로 튀는 작은 별
+      const r = Math.abs(Math.sin(i * 33.1) * 517.3) % 1, a = -0.15 - 1.15 * i / (N - 1), s = 1 - Math.pow(1 - u, 2), L = (90 + 90 * r) * q;
+      g.globalAlpha = 0.9 * (1 - u * u); star(P[0] + v.dir * (40 * q + Math.cos(a) * L * s), P[1] + Math.sin(a) * L * s, 5, 5 * q, (11 + 6 * r) * q, t / 200 + i, i % 2 ? '#ffd23f' : '#fff', '#8a4a00', 2 * q); g.globalAlpha = 1;
+    }
+  }
+  // 날아가는 몸의 잔상
+  function diveGhost(p, t) {
+    const f = p.who, d = t - f.dive.t; if (d < -300 || d > 160) return; const im = p.im;
+    for (let j = 3; j > 0; j--) { const s = t - j * 38, D = diving(f, s); if (!D) continue; const u = cl((s - f.t0) / Math.max(1, f.t1 - f.t0), 0, 1); man(im, 'up', lp(f.from[0], f.to[0], u) + D.slide, lp(f.from[1], f.to[1], u), { flip: f.dive.dir < 0, rot: D.rot, up: D.up, face: p.o.face, a: 0.3 - j * 0.07 }); }
   }
   function fieldBalls(b, t) {
     if (t < b.segs[0].t0) return;                       // 아직 치거나 던지기 전
