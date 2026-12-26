@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const K = window.__K, { S, ctx: g } = K;
-  const BW = 1671, BH = 941, V = '?v=1225f';
+  const BW = 1671, BH = 941, V = '?v=1226a';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k;
   // 그림 파일과 놓을 자리 [x, y, 폭, 높이]
   const ART = {

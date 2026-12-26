@@ -3,7 +3,7 @@
 // 3D 파일을 못 받았거나 기기가 3D를 못 하면 ok()가 거짓이고, 전처럼 2D 그림이 나와요.
 (function () {
   'use strict';
-  const K = window.__K, { S, ctx: g } = K, V = '?v=1225f';
+  const K = window.__K, { S, ctx: g } = K, V = '?v=1226a';
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
   // 카메라: 그림 속 홈플레이트, 투수판, 타석 선에서 계산한 값 (소실점 x, y, 초점 거리, 눈높이 미터)
   // bat = KT가 치는 화면(1671 x 941), kt = KT가 던지는 화면(1344 x 756, 투수판 폭 0.61m와 홈플레이트 폭 0.43m에서 잼)
@@ -64,13 +64,12 @@
     L3.line.userData.w.value = line; R.setClearColor(0, 0); R.setViewport(0, 0, w, h); R.setScissor(0, 0, w, h); R.setScissorTest(true); R.clear(); R.render(scene, cam); R.setScissorTest(false);
     g.drawImage(C, 0, C.height - h, w, h, x0, y0, w / q, h / q);
   }
-  // 판 크기는 가장 큰 그림(타자)에 맞춰 화면이 바뀔 때만 한 번 정함 (그리는 도중에 바꾸면 한 장이 어긋남)
+  // 판 크기는 화면 크기로만 정하고, 화면이 바뀔 때만 한 번 바꿈 (그릴 때마다 바꾸면 아이패드 메모리가 넘침)
   let fitKey = '';
   function fit() {
-    const M = g.getTransform(), W = g.canvas.width, H = g.canvas.height, k = W + 'x' + H, B = view === 'bat' ? [1460, 1005, 1.35] : view === 'field' ? [300, 300, 4] : view === 'final' ? [1600, 900, 1.5] : view === 'intro' ? [1150, 760, 1.5] : [640, 620, 2.2]; if (R.outputEncoding !== THREE.sRGBEncoding) R.outputEncoding = THREE.sRGBEncoding;
-    const q = Math.min(M.a * 1.2, B[2]), w = Math.ceil(Math.min(B[0], W / M.a) * q), h = Math.ceil(Math.min(B[1], H / M.a) * q), C = R.domElement, same = !K.gl3big && fitKey === k;
-    if (same && C.width >= w && C.height >= h) return;
-    R.setPixelRatio(1); R.setSize(Math.max(w, 840, same ? C.width : 0), Math.max(h, 730, same ? C.height : 0), false); K.gl3big = false; fitKey = k;
+    const W = g.canvas.width, H = g.canvas.height, k = W + 'x' + H; if (R.outputEncoding !== THREE.sRGBEncoding) R.outputEncoding = THREE.sRGBEncoding;
+    if (!K.gl3big && fitKey === k) return;
+    const w = Math.round(cl(Math.sqrt(W * H) * 1.04, 960, 1536) / 8) * 8; R.setDrawingBufferSize(w, w * 0.75, 1); K.gl3big = false; fitKey = k;
   }
   function shadow(x, y, r, a) { g.save(); g.translate(x, y); g.scale(1, 0.2); const q = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r); q.addColorStop(0, `rgba(60,20,0,${a})`); q.addColorStop(1, 'rgba(60,20,0,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore(); }
 

@@ -14,7 +14,7 @@
   window.clearTimeout = id => { const x = T.get(id); if (x) { CT(x.h); T.delete(id); } else CT(id); };
   window.setInterval = (fn, ms, ...a) => SI(typeof fn === 'function' ? () => { if (!at) fn(...a); } : fn, ms);
   window.CLOCK = {
-    get on() { return !!at; }, later: ST, cancel: CT,     // later: 멈춘 동안에도 가는 예약 (안내 글씨용)
+    get on() { return !!at; }, real, later: ST, cancel: CT,     // later: 멈춘 동안에도 가는 예약 (안내 글씨용)
     pause() { if (at) return; at = real(); T.forEach(x => { CT(x.h); x.left = Math.max(0, x.left - (at - x.t0)); }); },
     resume() { if (!at) return; off += real() - at; at = 0; T.forEach(arm); }
   };

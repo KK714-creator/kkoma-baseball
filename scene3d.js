@@ -16,12 +16,12 @@
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
   catch (e) { no3d('이 기기나 브라우저에서는 3D 화면을 켤 수 없어요. 아이패드 사파리에서 열거나, 앱을 모두 닫고 다시 열어 주세요.'); return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  const px = (w, h) => Math.min(window.devicePixelRatio || 1, 1.6, Math.max(1, Math.sqrt(2e6 / (w * h))));
   K.gl3 = renderer;                                     // 3D 선수(kid3d.js)도 이 판을 같이 써요
   const scene = new THREE.Scene();
   const stadium = ST.build(scene);
   const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 900);
-  window.__onResize = (w, h) => { K.gl3big = true; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  window.__onResize = (w, h) => { K.gl3big = false; cam.aspect = w / h; cam.updateProjectionMatrix(); };      // 판 크기는 그릴 때 한 번만 바꿈
   window.__onResize(window.innerWidth, window.innerHeight);
 
   // ---------- 선수 ----------
@@ -476,7 +476,7 @@
       setCam(view, t);
     }
     endFrame();
-    if (!K.gl3big) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6)); renderer.outputEncoding = THREE.LinearEncoding; window.__onResize(K.W, K.H); renderer.setViewport(0, 0, K.W, K.H); }
+    if (!K.gl3big) { renderer.outputEncoding = THREE.LinearEncoding; window.__onResize(K.W, K.H); renderer.setDrawingBufferSize(K.W, K.H, px(K.W, K.H)); K.gl3big = true; }
     renderer.render(scene, cam);
     // 덧그림
     if (G && view === 'bat') ring(t);

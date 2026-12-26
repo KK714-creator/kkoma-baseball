@@ -6,8 +6,8 @@
   const now = () => performance.now();
 
   function resize() {
-    const d = Math.min(2, window.devicePixelRatio || 1);
     W = window.innerWidth; H = window.innerHeight;
+    const slow = window.__K && window.__K.load && window.__K.load.slow, d = Math.min(2, window.devicePixelRatio || 1, Math.max(slow ? 0.75 : 1, Math.sqrt((slow ? 1.2e6 : 2.2e6) / (W * H))));      // 아이패드처럼 큰 화면은 220만 점까지만 그림
     cv.width = W * d; cv.height = H * d;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     if (window.__onResize) window.__onResize(W, H);
@@ -66,7 +66,7 @@
   function loadSounds() {
     if (!AC || loadSounds.done) return; loadSounds.done = true;
     ['hit', 'hit2', 'hit3', 'hr', 'foul', 'mitt', 'swing', 'cheer', 'cheer_small', 'fly_foul', 'fly_hit', 'fly_hr'].forEach(n => {
-      fetch('sounds/' + n + '.mp3?v=1225f').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
+      fetch('sounds/' + n + '.mp3?v=1226a').then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
         try { const pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); }
       })).then(b => { BUF[n] = b; }).catch(() => {});
     });
@@ -200,9 +200,16 @@
   // 그 길이 안 될 때만 음악 재생기(bgm)로 틈
   let musicVol = 0.8, talkDuck = 1, cur = null, bgmGain = null;      // cur: 지금 나오는 곡 { url, src, gain }
   const DEC = new Map();                                              // 풀어 둔 곡 (자리를 많이 차지해서 두 곡까지만)
+  // 32000으로 풀면 자리를 3분의 1쯤 덜 차지함. 안 되는 기기에서는 전처럼 풂
+  let small = null;
+  function unpack(ab) {
+    const go = (c, x) => new Promise((ok, no) => { const r = c.decodeAudioData(x, ok, no); if (r && r.catch) r.catch(no); }), O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    try { small = small || new O(2, 1, 32000); } catch (e) { return go(AC, ab); }
+    const keep = ab.slice(0); return go(small, ab).catch(() => go(AC, keep));
+  }
   function decode(url) {
     if (DEC.has(url)) { const p = DEC.get(url); DEC.delete(url); DEC.set(url, p); return p; }
-    const p = SET.bytes(url).then(ab => new Promise((ok, no) => { const r = AC.decodeAudioData(ab, ok, no); if (r && r.catch) r.catch(no); }));
+    const p = SET.bytes(url).then(unpack);
     DEC.set(url, p); p.catch(() => DEC.delete(url)); while (DEC.size > 2) DEC.delete(DEC.keys().next().value);
     return p;
   }

@@ -100,7 +100,7 @@
   });
 
   // ---------- 매 프레임 ----------
-  let seenW = 0, seenH = 0;
+  let seenW = 0, seenH = 0, drawn = 0;
   function frame() {
     if (CLOCK.on && seenW === K.W && seenH === K.H) return requestAnimationFrame(frame);       // 일시정지: 마지막 그림 그대로
     seenW = K.W; seenH = K.H;
@@ -108,6 +108,7 @@
     const G = K.G;
     const inGame = $('game').classList.contains('on');
     const tv = $('cheerTV'), end = $('result').classList.contains('on'), fin = $('ending').classList.contains('on');
+    if (!inGame && !fin && t - drawn < 30) return requestAnimationFrame(frame); drawn = t; K.load.frame(inGame);      // 첫 화면과 결과 화면은 1초에 30장만
     document.body.classList.toggle('tvOn', !!(tv && tv.classList.contains('on')));      // 응원 창이 켜져 있으면 글자 자리를 비켜 줌
     document.body.classList.toggle('endView', end || fin);
     document.body.classList.toggle('flat', !!(K.art2d && K.art2d.usable(end ? 'result' : 'menu')));       // 시작·결과 화면도 그림으로

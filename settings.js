@@ -153,6 +153,7 @@ const SET = (function () {
         <div class="setMany"><label class="fileBtn">🎵 여러 곡 한꺼번에 넣기<input type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.zip,application/zip"></label>
           <p>파일 이름에 <b>선수 이름</b>이나 <b>안타, 풀카운트, 볼넷, 득점, 홈런, 공격, 던질 때, 승리</b>가 들어 있으면 알아서 자리를 찾아가요. 아이클라우드에 있는 <b>아빠의 크리스마스선물 음악.zip</b> 하나만 골라도 다 들어가요. 상황에는 여러 곡을 넣을 수 있고, 번갈아 나와요.</p><p class="many" role="status"></p><div class="manyLeft"></div></div>
         <div id="setList"></div>
+        <details class="setLog"><summary>멈춤 기록</summary><p></p></details>
       </div>`;
     document.body.appendChild(el);
     el.querySelector('#setClose').onclick = close;
@@ -260,6 +261,7 @@ const SET = (function () {
     list.appendChild(row('cheer'));
     list.appendChild(row('v_strike'));
     list.appendChild(row('v_k'));
+    const log = window.__K.load.last(); el.querySelector('.setLog p').textContent = log.length ? log.map(o => `${new Date(o.at).toLocaleString('ko-KR')} · 켠 지 ${o.min}분 · ${o.view} ${o.inn} · 한 장 ${o.ms}(${o.worst})ms · 카메라 ${o.cam}ms · ${o.cv} · ${o.gl}${o.slow ? ' · 느림' : ''}`).join('\n') : '갑자기 멈추거나 꺼진 적이 없어요.';
   }
   function close() {
     clearTimeout(listenT); window.__K.stopMusic();

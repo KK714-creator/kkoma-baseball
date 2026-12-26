@@ -208,18 +208,15 @@
     el.className = ''; void el.offsetWidth; el.className = 'on ' + (a < 0.3 ? 'good' : a < 1 ? 'near' : 'far');
     setTimeout(() => { if (n === told) el.className = ''; }, 1900);
   }
-  // opt.cam = 카메라로 알아챈 휘두르기. weak = 뒤로 당기는 것일 수도 있음(공이 칠 자리에 있을 때만 침), ago = 그 움직임이 몇 ms 전이었는지
+  // opt.cam = 카메라로 알아챈 휘두르기. 공이 날아올 때만, 공 하나에 한 번만 셈 (제자리로 돌아오는 동작 때문에 또 휘두르지 않게)
   function camSwing(opt) {
-    const G = K.G, b = S.ball, real = !opt.weak && !opt.ago;
-    if (S.view !== 'bat' || G.phase === 'end' || (b && (b.mode !== 'pitch' || b.swung))) return false;
-    if (G.buntArmed && G.buntCam && real) { G.buntArmed = false; if (b && !b.done) b.bunt = false; K.hint(''); K.updateRunBtns(); }       // 손을 모으고 기다린 것을 번트로 잘못 알았을 때
-    if (G.buntArmed || (b && b.bunt)) return false;
-    if (!b) { if (!opt.weak) airSwing(); return false; }
-    const el = now() - (opt.ago || 0) - b.t0 - opt.lag, diff = el - (b.dur - 125 + SKIP), hit = !b.done && Math.abs(diff) < D().win * (G.charge ? 1.5 : 1);
-    if (hit && !opt.ago) return true;
-    if (!b.done && real && el >= b.dur * 0.35) return true;                   // 헛스윙
-    if (opt.weak && !b.done) return false;                                                                      // 뒤로 당기는 것 같으면 조금 더 지켜봄
-    airSwing(diff); return false;
+    const G = K.G, b = S.ball;
+    if (S.view !== 'bat' || G.phase === 'end' || !b || b.mode !== 'pitch' || b.swung || b.cam) return false;
+    if (G.buntArmed && G.buntCam) { G.buntArmed = false; if (!b.done) b.bunt = false; K.hint(''); K.updateRunBtns(); }       // 손을 모으고 기다린 것을 번트로 잘못 알았을 때
+    if (G.buntArmed || b.bunt) return false;
+    b.cam = true; const el = now() - b.t0 - opt.lag;
+    if (!b.done && el >= b.dur * 0.35) return true;
+    airSwing(el - (b.dur - 125 + SKIP)); return false;                         // 너무 이르거나 공이 지나간 뒤: 스트라이크로 세지 않고 빨랐는지 늦었는지만 알려 줌
   }
   function onSwing(opt) {
     const G = K.G;

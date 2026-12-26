@@ -21,7 +21,7 @@ async function start() {
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
     msg = '카메라 켜는 중…'; panel();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
     video.srcObject = stream; await video.play();
     if (!landmarker) {
       msg = '동작 인식 준비 중… (처음엔 몇 초 걸려요)'; panel();
@@ -50,17 +50,32 @@ function stop() {
 }
 
 // ---------- 매 프레임 인식 ----------
+// 카메라로 몸을 찾는 일은 아이패드에 큰 부담이라, 몸으로 할 일이 있을 때만 봄. 나머지 때는 작은 창의 그림만 천천히 바꿈
+// 0 = 안 봄, 그 밖에는 몇 ms마다 볼지
+function pace() {
+  const G = K.G, S = K.S, slow = K.load && K.load.slow ? 1.5 : 1;
+  if (document.hidden || CLOCK.on) return 0;
+  if (!$('game').classList.contains('on')) return $('start').classList.contains('on') ? 200 : 0;      // 첫 화면: 몸이 다 보이는지 확인만
+  if (!G || G.over) return 0;
+  if (intro()) return 45 * slow;
+  if (G.top) return S.view === 'bat' && (G.phase === 'windup' || G.phase === 'pitch') ? 30 * slow : 0;
+  return S.view === 'pitch' && G.phase === 'aim' ? 30 * slow : 0;
+}
+let lastP = 0, idleT = 0;
 function loop() {
   if (!on) return;
-  const t = performance.now();
-  if (video.readyState >= 2 && t - lastT > 30) {
-    if (lastT) gap += (Math.min(200, t - lastT) - gap) * 0.1;      // 사진 한 장을 보는 데 걸리는 시간. 느린 기기는 그만큼 더 기다려 줌
-    lastT = t; wait();
-    let lm = null, wl = null;
+  const t = performance.now(), p = pace();
+  if (!p) {
+    lastP = 0; if (video.readyState >= 2 && !document.hidden && !CLOCK.on && t - idleT > 250) { idleT = t; lastLm = null; draw(null); }
+  } else if (video.readyState >= 2 && t - lastT > p) {
+    if (lastP === p && p < 60) gap += (Math.min(200, t - lastT) - gap) * 0.1;      // 사진 한 장을 보는 데 걸리는 시간. 느린 기기는 그만큼 더 기다려 줌
+    lastT = t; lastP = p; wait();
+    let lm = null, wl = null; const c0 = CLOCK.real();
     try { const r = landmarker.detectForVideo(video, t); lm = r && r.landmarks && r.landmarks[0]; wl = r && r.worldLandmarks && r.worldLandmarks[0]; } catch (e) {}
+    if (K.load) K.load.cam(CLOCK.real() - c0);
     lastLm = lm;
     const G = K.G;
-    det.setMode(intro() ? 'intro' : G && !G.top ? 'pitch' : 'bat');
+    det.setMode(intro() ? 'intro' : G && !G.top ? 'pitch' : 'bat'); det.asp = video.videoWidth ? video.videoHeight / video.videoWidth : 0.75;
     const res = det.push(lm, t, wl);
     seen = res.seen;
     res.events.forEach(handle);
@@ -70,12 +85,12 @@ function loop() {
 }
 const intro = () => !!K.G && K.G.phase === 'intro' && K.S.view === 'intro';
 let gap = 33;
-const wait = () => { K.motionLagNow = on ? LAG + Math.round(Math.max(0, Math.min(120, gap - 33))) : 0; K.motionHold = on ? K.motionLagNow + 60 : 0; };
+const wait = () => { K.motionLagNow = on ? LAG + 40 + Math.round(Math.max(0, Math.min(120, gap - 33))) : 0; K.motionHold = on ? K.motionLagNow + 85 : 0; };
 function handle(e) {
   const G = K.G, S = K.S;
   if (!G || G.over || !$('game').classList.contains('on')) return;
   flashUntil = performance.now() + 400;
-  if (e.type === 'swing' && G.top && S.view === 'bat') K.onSwing({ cam: true, lag: K.motionLagNow, weak: e.weak, ago: e.ago });
+  if (e.type === 'swing' && G.top && S.view === 'bat') K.onSwing({ cam: true, lag: K.motionLagNow });
   else if (e.type === 'go') { if (intro()) $('introSkip').click(); }
   else if (e.type === 'pitch' && !G.top && G.phase === 'aim') {
     K.pickAim({ inZone: true, x: (e.col - 1) * 0.75, y: (e.row - 1) * 0.75, cell: e.cell });
@@ -100,11 +115,12 @@ function draw(res) {
   }
   g.restore();
   const G = K.G;
-  $('camMsg').textContent = !seen ? '몸 전체가 보이게 서 주세요' :
+  const say = !res ? '잠깐 쉬어요' : !seen ? '몸 전체가 보이게 서 주세요' :
     res.throwing ? '던지는 중!' :
     (res.holding && res.holding.length) ? ({ super: '두 손 번쩍 유지…', bunt: '번트 자세 유지…', steal: '한 손 번쩍 유지…', go: '그대로 잠깐…' })[res.holding[0]] :
     intro() ? (G.top ? '배트 내밀기 = 바로 시작' : '팔 뻗기 = 바로 시작') :
-    (G && !G.top ? '던지는 동작 = 투구' : '휘두르기 = 치기');
+    (G && !G.top ? '던지는 동작 = 투구' : det.rest && det.rest.ok ? '준비 끝! 휘두르기 = 치기' : '배트 들고 잠깐 멈춰요');
+  if ($('camMsg').textContent !== say) $('camMsg').textContent = say;
 }
 
 // ---------- 시작 화면 설정 ----------

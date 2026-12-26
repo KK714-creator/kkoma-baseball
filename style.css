@@ -289,13 +289,13 @@ body.endView #cheerTV{top:calc(env(safe-area-inset-top) + 76px)}
 @media (max-height:560px) and (min-width:561px){#runs{top:150px}body.tvOn #runs{left:276px}}
 
 /* ---------- 받은 그림: 버튼 아이콘(art/icons), 표정(art/mood), 시작·결과 화면 ---------- */
-.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1225f) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
+.ic{display:inline-block;width:1.55em;height:1.55em;margin:-.3em .12em -.3em -.1em;vertical-align:middle;background:url(art/icons.webp?v=1226a) 0 0/500% 400% no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));font-style:normal;flex:none}
 #swingBtn .ic,#throwBtn .ic{width:1.5em;height:1.5em;margin:-.1em 0 -.12em}
 .subBtn .ic{width:1.42em;height:1.42em;margin:-.12em 0 -.14em}
 #muteBtn .ic,#pauseBtn .ic{width:34px;height:34px;margin:0;display:block}
 #muteBtn,#pauseBtn{display:grid;place-items:center;padding:0}
 .setAudio .ic,.setOrd .ic{margin:0}
-#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1225f) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
+#pop .mood{display:inline-block;width:1.25em;height:1.25em;margin:-.2em .06em -.2em -.1em;vertical-align:middle;background:url(art/mood.webp?v=1226a) 0 0/300% 300% no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));opacity:1;animation:moodIn .5s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes moodIn{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
 body.flat #start{background:linear-gradient(rgba(5,20,50,.02),rgba(5,20,50,.16) 45%,rgba(5,20,50,.34))}
 body.flat #result{background:none}
@@ -497,7 +497,7 @@ body.tvOn #resTitle{font-size:36px}body.tvOn #resScore{font-size:25px}body.tvOn 
 @media (max-width:560px){#start .logo{font-size:min(36px,8.6vw)}}
 
 /* 아빠의 영상편지 (잠금 화면 #lock은 이보다 위) */
-#letter{position:fixed;inset:0;z-index:90;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(rgba(6,12,40,.35),rgba(6,12,40,.55)),url(art/finale.webp?v=1225f) center/cover #0a1433;transition:opacity .42s;-webkit-user-select:none;user-select:none;word-break:keep-all}
+#letter{position:fixed;inset:0;z-index:90;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(rgba(6,12,40,.35),rgba(6,12,40,.55)),url(art/finale.webp?v=1226a) center/cover #0a1433;transition:opacity .42s;-webkit-user-select:none;user-select:none;word-break:keep-all}
 #letter.bye{opacity:0;pointer-events:none}
 #letter .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 #letter .cover{position:absolute;inset:0;display:grid;place-items:center;cursor:pointer;z-index:5}
@@ -581,3 +581,4 @@ body.paused *{animation-play-state:paused!important}
 /* 눕힌 휴대폰: 아래 줄이 꽉 차서 이어서 하기는 왼쪽 위로, 공 자리 표시는 일시정지 창에서만 */
 @media (max-height:560px) and (min-width:561px){#start #resumeBtn{position:absolute;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 14px);padding:4px 16px;font-size:16px}#resumeBtn span,#start .guideBtn{display:none}}
 .lgLive{display:flex;align-items:center;justify-content:center;gap:6px 12px;flex-wrap:wrap;margin:0;font-weight:700}
+.setLog{margin:14px 4px 4px;font-size:14px;color:#5a6785}.setLog summary{cursor:pointer;padding:8px 0;min-height:44px;box-sizing:border-box;display:flex;align-items:center}.setLog p{white-space:pre-line;word-break:break-word;margin:4px 0 8px;line-height:1.6}
