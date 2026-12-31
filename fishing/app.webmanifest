@@ -1,0 +1,22 @@
+{
+ "name": "꼬마 낚시왕",
+ "short_name": "꼬마 낚시왕",
+ "lang": "ko",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#03121d",
+ "theme_color": "#03121d",
+ "icons": [
+  {
+   "src": "icon192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

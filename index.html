@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="크리스마스선물">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a1433">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon180.png">
+<link rel="icon" type="image/png" href="icon192.png">
+<title>아빠의 크리스마스선물</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0a1433}
+body{display:grid;place-items:center;background:radial-gradient(circle at 50% 15%,#1b4f8a,#0a1433 75%);color:#fff;font:700 20px/1.4 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-align:center;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+main{padding:12px}h1{margin:0;font-size:min(40px,8vw,8vh);color:#ffd84a}p{margin:.5em 0;font-size:min(20px,3.6vh)}
+#dots{height:1.6em;font-size:min(26px,4.6vh);letter-spacing:6px;padding-left:6px;white-space:nowrap}
+#pad{display:grid;grid-template-columns:repeat(3,min(96px,26vw,15vh));gap:min(12px,1.8vh);justify-content:center}
+button{border:0;border-radius:18px;background:#fff;color:#12304a;font-family:inherit;font-weight:800;font-size:min(32px,5vh);line-height:1;height:min(74px,11.5vh);box-shadow:0 5px 0 #0007}button:active{transform:translateY(4px);box-shadow:none}
+#again{padding:0 28px;font-size:22px;height:60px;margin-top:12px}
+.no{animation:s .4s}@keyframes s{25%{transform:translateX(-14px)}75%{transform:translateX(14px)}}
+#bar{width:min(420px,76vw);height:22px;border-radius:11px;background:#0006;overflow:hidden;margin:14px auto}#bar i{display:block;height:100%;width:0;border-radius:11px;background:linear-gradient(#ffe88a,#ff9d1c);transition:width .25s}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main><h1>아빠의 크리스마스선물</h1><p id="msg" role="status">여는 중이에요</p><div id="lock" hidden><div id="dots" aria-hidden="true"></div><div id="pad"></div></div><div id="bar" hidden><i></i></div><button id="again" hidden>다시 하기</button></main>
+<script>
+/* 게임 파일은 암호로 잠겨 있어요(AES-256). 비밀번호를 맞히면 이 기기 안에서만 풀어서 저장하고 실행해요 */
+(async () => {
+  'use strict';
+  const C = {"ver": "1231a", "len": 10, "salt": "a2tvbWEtdmF1bHQtMjAyNg==", "iter": 1000000, "check": ["WPImUSMIQo/vQ0rV", "4Mww9MrdC9uvfNZuJ8csJ3gR"], "parts": [8375817, 4124227, 4393618]}, $ = i => document.getElementById(i), say = t => { $('msg').textContent = t; }, KEY = 'vault.key.1';
+  const root = new URL('./', location.href).href, PRE = 'vault ' + root + ' ', BOX = PRE + C.ver, un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+  const stop = t => { say(t); $('bar').hidden = true; $('lock').hidden = true; $('again').hidden = false; $('again').onclick = () => location.reload(); };
+  if (!('serviceWorker' in navigator) || !('caches' in window) || !(window.crypto && crypto.subtle)) return stop('개인정보 보호 탭에서는 열 수 없어요. 일반 탭에서 열어주세요');
+  const open = (key, iv, data, aad) => crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(aad) }, key, data);
+  const imp = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const good = async raw => { const k = await imp(raw); try { await open(k, un(C.check[0]), un(C.check[1]), 'check'); return k; } catch (e) { return null; } };
+  const derive = async code => { const b = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un(C.salt), iterations: C.iter }, b, 256)); };
+  /* 1. 비밀번호 */
+  let key = null; const old = load(KEY); if (old) try { key = await good(un(old)); } catch (e) { }
+  if (!key) key = await new Promise(done => {
+    say('비밀번호 ' + C.len + '자리를 눌러주세요'); $('lock').hidden = false; let code = '', busy = false; const show = () => { $('dots').textContent = '●'.repeat(code.length) + '○'.repeat(C.len - code.length); }; show();
+    const press = async k => {
+      if (busy) return; if (k === '⌫') code = code.slice(0, -1); else if (code.length < C.len) code += k; show(); if (code.length < C.len) return; busy = true; say('확인하는 중이에요');
+      const raw = await derive(code), ok = await good(raw); if (ok) { keep(KEY, btoa(String.fromCharCode(...raw))); removeEventListener('keydown', kd); $('lock').hidden = true; return done(ok); }
+      say('비밀번호가 달라요. 다시 눌러주세요'); $('lock').className = 'no'; setTimeout(() => { $('lock').className = ''; code = ''; busy = false; show(); }, 450);
+    };
+    const kd = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('⌫'); }; addEventListener('keydown', kd);
+    for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']) { const b = document.createElement('button'); b.textContent = k; if (k === '⌫') b.setAttribute('aria-label', '지우기'); if (!k) b.style.visibility = 'hidden'; b.onclick = () => press(k); $('pad').append(b); }
+  });
+  /* 2. 이 기기에서 게임 파일을 내주는 일꾼(sw.js) */
+  say('여는 중이에요');
+  const ready = (async () => {
+    const r = await navigator.serviceWorker.register('sw.js?k=2'); r.update().catch(() => { });
+    for (let i = 0; i < 200; i++) { const c = navigator.serviceWorker.controller; if (c && c.scriptURL === root + 'sw.js?k=2' && c.state === 'activated') return true; if (r.active && r.active.scriptURL === root + 'sw.js?k=2') r.active.postMessage('claim'); await new Promise(s => setTimeout(s, 100)); }
+    return false;
+  })().catch(() => false);
+  /* 3. 게임 파일: 처음이거나 새 판이면 받아서 풀기 */
+  const done = async n => !!(await caches.has(n)) && !!(await (await caches.open(n)).match(root + 'g/__done'));
+  const names = async () => (await caches.keys()).filter(k => k.startsWith(PRE)); let use = BOX;
+  if (!(await done(BOX))) {
+    $('bar').hidden = false; const total = C.parts.reduce((a, b) => a + b, 0); let got = 0; const tell = () => { const p = Math.min(100, Math.round(got / total * 100)); $('bar').firstChild.style.width = p + '%'; say('게임을 받는 중이에요 ' + p + '%'); }; tell();
+    try {
+      const box = await caches.open(BOX);
+      for (let i = 0; i < C.parts.length; i++) {
+        let buf = null; for (let t = 0; t < 3 && !buf; t++) try { const r = await fetch('pack/' + i + '.bin?v=' + C.ver); if (!r.ok) throw 0; const rd = r.body && r.body.getReader && r.body.getReader(); if (rd) { const u = new Uint8Array(C.parts[i]); let n = 0; for (; ;) { const x = await rd.read(); if (x.done) break; if (n + x.value.length > u.length) throw 0; u.set(x.value, n); n += x.value.length; got += x.value.length; tell(); } if (n !== u.length) { got -= n; throw 0; } buf = u; } else { buf = new Uint8Array(await r.arrayBuffer()); got += buf.length; tell(); } } catch (e) { await new Promise(s => setTimeout(s, 700 * (t + 1))); }
+        if (!buf) throw Error('net'); const d = new Uint8Array(await open(key, buf.subarray(0, 12), buf.subarray(12), C.ver + ':' + i)), n = new DataView(d.buffer).getUint32(0), L = JSON.parse(new TextDecoder().decode(d.subarray(4, 4 + n))); let at = 4 + n;
+        for (const [p, len, type] of L) { await box.put(root + 'g/' + p, new Response(d.slice(at, at + len), { headers: { 'Content-Type': type, 'Content-Length': String(len) } })); at += len; }
+      }
+      await box.put(root + 'g/__done', new Response('1')); for (const k of await names()) if (k !== BOX) await caches.delete(k);
+    } catch (e) { use = null; for (const k of await names()) if (k !== BOX && await done(k)) use = k; if (!use) return stop(e && e.name === 'QuotaExceededError' ? '저장 공간이 모자라요. 기기를 조금 비워주세요' : '게임을 다 받지 못했어요. 인터넷을 확인하고 다시 해주세요'); }
+  }
+  if (!(await ready)) return stop('준비가 덜 됐어요. 다시 해주세요');
+  /* 4. 실행: 주소는 그대로 두고 화면만 게임으로 바꿈 */
+  await (await caches.open('vault-now')).put(root + 'now', new Response(use)); navigator.serviceWorker.controller.postMessage('now');
+  const h = await (await (await caches.open(use)).match(root + 'g/index.html')).text(); document.open(); document.write(h); document.close();
+})();
+</script>
+</body>
+</html>
