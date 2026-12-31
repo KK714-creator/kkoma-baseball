@@ -32,7 +32,7 @@ button{border:0;border-radius:18px;background:#fff;color:#12304a;font-family:inh
 /* 게임 파일은 암호로 잠겨 있어요(AES-256). 비밀번호를 맞히면 이 기기 안에서만 풀어서 저장하고 실행해요 */
 (async () => {
   'use strict';
-  const C = {"ver": "1231g", "len": 10, "salt": "a2tvbWEtdmF1bHQtMjAyNg==", "iter": 1000000, "check": ["UVOE5PTyVLARrI6o", "roHb40w69AKmW6yDnVJGapa4"], "parts": [6981043, 8362189, 8154116, 6657558, 8382471, 4870166]}, $ = i => document.getElementById(i), say = t => { $('msg').textContent = t; }, KEY = 'vault.key.1';
+  const C = {"ver": "1231h", "len": 10, "salt": "a2tvbWEtdmF1bHQtMjAyNg==", "iter": 1000000, "check": ["LroqKgkK69zDIzHf", "d4ryx9TYgDHmVDdRpgBg6N8v"], "parts": [6981043, 8362189, 8158644, 6657558, 8382471, 4870166]}, $ = i => document.getElementById(i), say = t => { $('msg').textContent = t; }, KEY = 'vault.key.1';
   const root = new URL('./', location.href).href, PRE = 'vault ' + root + ' ', BOX = PRE + C.ver, un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
   const stop = t => { say(t); $('bar').hidden = true; $('lock').hidden = true; $('again').hidden = false; $('again').onclick = () => location.reload(); };
